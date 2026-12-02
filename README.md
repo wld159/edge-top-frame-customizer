@@ -1,6 +1,6 @@
 ﻿# Edge Top Frame Customizer
 
-Adjust the width of pinned tabs in Microsoft Edge's top horizontal tab strip. Version **0.2.3** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** in 1-DIP steps. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
+Adjust pinned tab width and reserve space to drag the window from Microsoft Edge's horizontal tab strip. Version **0.2.5** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
 
 ## Which part of Edge changes?
 
@@ -23,7 +23,13 @@ The diagram compares the native **72 DIP** layout with a saved width of **40 DIP
 | 40 DIP | 108 DIP | 96 DIP |
 | 32 DIP | 84 DIP | 120 DIP |
 
-The diagram uses measurements from Edge at 200% scaling with three horizontal, non-split pinned tabs and one regular tab. The mod changes tab width only. Vertical and split tabs, icon size, padding, and the sizes of the new-tab (+), workspace, vertical-tab toggle and window-control buttons are outside the scope of this version. [Measurement records and captures (Korean)](docs/test-results.md)
+The diagram uses measurements from Edge at 200% scaling with three horizontal, non-split pinned tabs and one regular tab. Vertical and split tabs, icon size, padding, and the sizes of the new-tab (+), workspace, vertical-tab toggle and window-control buttons are outside the scope of this version. [Measurement records and captures (Korean)](docs/test-results.md)
+
+### Minimum drag area width (`minimumDragAreaWidth`)
+
+In Windhawk's **Settings**, choose **10–100 DIP** for **Minimum drag area width (DIP)**, save and restart Edge. Choose **10 DIP** to leave more room for tabs on a crowded strip or **100 DIP** for a wider grip. A window with fewer tabs can have additional draggable space. **42 DIP** restores the native handle. Missing values, the old native setting of 0 and out-of-range values use this default.
+
+With 28 tabs open, the draggable area measured 10, 42 and 100 DIP at the corresponding settings, both before and after narrowing the window from 825 to 690 DIP. Dragging from inside each area moved the window. [Normal-launch measurements](docs/test-results.md#025-drag-width-and-restore)
 
 ## Install and apply
 
@@ -35,13 +41,15 @@ The diagram uses measurements from Edge at 200% scaling with three horizontal, n
 
 ### Optional Windows settings window
 
-With the local mod installed, run the following from the repository directory in Windows PowerShell. The helper uses English by default and Korean on systems with a Korean display language.
+To adjust pinned tabs or the minimum drag area with the local mod installed, run the following from the repository directory in Windows PowerShell. The helper uses English by default and Korean on systems with a Korean display language.
 
 ```powershell
 powershell.exe -NoProfile -STA -File .\settings.ps1
 ```
 
-**Apply** saves the selected width. **Restore 72 DIP** saves the native width. Both buttons show the restart and verification instructions after saving. Windows may request administrator approval to write the mod settings. The mod accepts valid integer settings from version 0.2.1 and falls back to 72 DIP for a malformed or out-of-range saved value. [Settings helper](settings.ps1)
+**Apply drag width** saves the selected drag area width. **Restore default (42 DIP)** saves 42 DIP for the drag area only. Restart Edge to apply either change.
+
+For pinned tabs, **Apply** saves the selected width. **Restore 72 DIP** saves the native width. Both buttons show the restart and verification instructions after saving. Windows may request administrator approval to write the mod settings. The mod accepts valid integer settings from version 0.2.1 and falls back to 72 DIP for a malformed or out-of-range saved value. [Settings helper](settings.ps1)
 
 ## Engineering records
 

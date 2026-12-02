@@ -3,9 +3,9 @@
 // @id              edge-top-frame-customizer
 // @name            Edge Top Frame Customizer
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
-// @description     Set the width of horizontal, non-split pinned tabs on the verified Edge 158 x64 build.
-// @description:ko-KR 검증된 Edge 158 x64에서 상단 가로 표시줄의 비분할 고정 탭 너비를 조정합니다.
-// @version         0.2.3
+// @description     Adjust pinned tab width and reserve space for dragging the horizontal tab strip on the verified Edge 158 x64 build.
+// @description:ko-KR 검증된 Edge 158 x64에서 가로 고정 탭 너비와 창을 끌 수 있는 최소 여백을 조정합니다.
+// @version         0.2.5
 // @include         msedge.exe
 // @architecture    x86-64
 // @compilerOptions -lbcrypt -lshell32
@@ -13,8 +13,8 @@
 
 // ==WindhawkModReadme==
 /*
-For the verified x64 Edge 158.0.4370.45 image only. Restart the browser
-after changing settings. Choose 72 DIP to restore the native tab width.
+For the verified x64 Edge 158.0.4370.45 image. Restart Edge after saving.
+Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
 */
 // ==/WindhawkModReadme==
 
@@ -67,6 +67,103 @@ after changing settings. Choose 72 DIP to restore the native tab width.
   - "70": "70 DIP"
   - "71": "71 DIP"
   - "72": "72 DIP"
+- minimumDragAreaWidth: "42"
+  $name: Minimum drag area width (DIP)
+  $name:ko-KR: 최소 드래그 영역 너비 (DIP)
+  $description: "Default: 42 DIP. Choose 10–100 DIP, then restart Edge."
+  $description:ko-KR: "기본값: 42 DIP. 10~100 DIP 중 선택한 뒤 Edge를 재시작하세요."
+  $options:
+  - "10": "10 DIP"
+  - "11": "11 DIP"
+  - "12": "12 DIP"
+  - "13": "13 DIP"
+  - "14": "14 DIP"
+  - "15": "15 DIP"
+  - "16": "16 DIP"
+  - "17": "17 DIP"
+  - "18": "18 DIP"
+  - "19": "19 DIP"
+  - "20": "20 DIP"
+  - "21": "21 DIP"
+  - "22": "22 DIP"
+  - "23": "23 DIP"
+  - "24": "24 DIP"
+  - "25": "25 DIP"
+  - "26": "26 DIP"
+  - "27": "27 DIP"
+  - "28": "28 DIP"
+  - "29": "29 DIP"
+  - "30": "30 DIP"
+  - "31": "31 DIP"
+  - "32": "32 DIP"
+  - "33": "33 DIP"
+  - "34": "34 DIP"
+  - "35": "35 DIP"
+  - "36": "36 DIP"
+  - "37": "37 DIP"
+  - "38": "38 DIP"
+  - "39": "39 DIP"
+  - "40": "40 DIP"
+  - "41": "41 DIP"
+  - "42": "42 DIP"
+  - "43": "43 DIP"
+  - "44": "44 DIP"
+  - "45": "45 DIP"
+  - "46": "46 DIP"
+  - "47": "47 DIP"
+  - "48": "48 DIP"
+  - "49": "49 DIP"
+  - "50": "50 DIP"
+  - "51": "51 DIP"
+  - "52": "52 DIP"
+  - "53": "53 DIP"
+  - "54": "54 DIP"
+  - "55": "55 DIP"
+  - "56": "56 DIP"
+  - "57": "57 DIP"
+  - "58": "58 DIP"
+  - "59": "59 DIP"
+  - "60": "60 DIP"
+  - "61": "61 DIP"
+  - "62": "62 DIP"
+  - "63": "63 DIP"
+  - "64": "64 DIP"
+  - "65": "65 DIP"
+  - "66": "66 DIP"
+  - "67": "67 DIP"
+  - "68": "68 DIP"
+  - "69": "69 DIP"
+  - "70": "70 DIP"
+  - "71": "71 DIP"
+  - "72": "72 DIP"
+  - "73": "73 DIP"
+  - "74": "74 DIP"
+  - "75": "75 DIP"
+  - "76": "76 DIP"
+  - "77": "77 DIP"
+  - "78": "78 DIP"
+  - "79": "79 DIP"
+  - "80": "80 DIP"
+  - "81": "81 DIP"
+  - "82": "82 DIP"
+  - "83": "83 DIP"
+  - "84": "84 DIP"
+  - "85": "85 DIP"
+  - "86": "86 DIP"
+  - "87": "87 DIP"
+  - "88": "88 DIP"
+  - "89": "89 DIP"
+  - "90": "90 DIP"
+  - "91": "91 DIP"
+  - "92": "92 DIP"
+  - "93": "93 DIP"
+  - "94": "94 DIP"
+  - "95": "95 DIP"
+  - "96": "96 DIP"
+  - "97": "97 DIP"
+  - "98": "98 DIP"
+  - "99": "99 DIP"
+  - "100": "100 DIP"
 */
 // ==/WindhawkModSettings==
 
@@ -89,6 +186,14 @@ const void* tabVtable;
 constexpr int kMinimumWidth = 32;
 constexpr int kOriginalWidth = 72;
 int requestedWidth;
+constexpr int kDefaultDragAreaWidth = 42;
+int minimumDragAreaWidth;
+struct HandleSize {
+    int width, height;
+};
+using GetHandleSize = HandleSize* (*)(const void*, HandleSize*, const void*);
+GetHandleSize originalHandleSize;
+const void* grabHandleVtable;
 HANDLE stopEvent;
 HANDLE setupThread;
 
@@ -158,6 +263,15 @@ TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     return sizes;
 }
 
+HandleSize* ReadHandleSize(const void* handle, HandleSize* buffer, const void* available) {
+    HandleSize* size = originalHandleSize(handle, buffer, available);
+    if (size == buffer && Field<const void*>(handle, 0) == grabHandleVtable &&
+        size->height == 0 && (size->width == kDefaultDragAreaWidth || size->width < minimumDragAreaWidth)) {
+        size->width = minimumDragAreaWidth;
+    }
+    return size;
+}
+
 bool Install(HMODULE module) {
     const auto* base = reinterpret_cast<const Byte*>(module);
     auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
@@ -168,6 +282,23 @@ bool Install(HMODULE module) {
         nt->FileHeader.TimeDateStamp != 0x6b06b3a2 ||
         nt->OptionalHeader.SizeOfImage != 0x17160000 || !VerifiedFile(module))
         return false;
+
+    if (minimumDragAreaWidth != kDefaultDragAreaWidth) {
+        // The verified image's FrameGrabHandle table has a dedicated preferred-size
+        // method. Check the live table entry and complete method before installing.
+        constexpr Byte handleSizeHash[] = {
+            0xcb, 0x7d, 0xad, 0x68, 0xc5, 0xff, 0xa2, 0xe4, 0xea, 0xa1, 0x24, 0x59, 0xb8, 0xb6, 0x6b, 0xfd,
+            0x06, 0x36, 0xf9, 0x65, 0x36, 0xb6, 0x58, 0x05, 0x0f, 0xdd, 0x9c, 0x3e, 0x9b, 0xed, 0xed, 0xef
+        };
+        grabHandleVtable = base + 0x125ebfc8;
+        const Byte* getter = Field<const Byte*>(grabHandleVtable, 0x2b0);
+        if (getter != base + 0x3148970 || !MatchesHash(getter, 39, handleSizeHash) ||
+            !Wh_SetFunctionHook(const_cast<Byte*>(getter), reinterpret_cast<void*>(ReadHandleSize),
+                                reinterpret_cast<void**>(&originalHandleSize))) {
+            return false;
+        }
+    }
+    if (requestedWidth == kOriginalWidth) return true;
 
     const auto dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
     const auto* entries = reinterpret_cast<const RUNTIME_FUNCTION*>(base + dir.VirtualAddress);
@@ -203,18 +334,23 @@ bool Install(HMODULE module) {
                               reinterpret_cast<void**>(&originalSizes));
 }
 
-int ReadPinnedWidth() {
-    PCWSTR saved = Wh_GetStringSetting(L"pinnedTabWidth");
-    int width = kOriginalWidth;
+int ReadWidth(PCWSTR setting, int minimum, int maximum, int fallback) {
+    PCWSTR saved = Wh_GetStringSetting(setting);
+    int width = 0;
     if (!saved || !*saved) {
-        // Mod versions through 0.2.1 used a DWORD for this field.
-        width = Wh_GetIntSetting(L"pinnedTabWidth");
-    } else if (saved[0] >= L'0' && saved[0] <= L'9' &&
-               saved[1] >= L'0' && saved[1] <= L'9' && saved[2] == L'\0') {
-        width = (saved[0] - L'0') * 10 + saved[1] - L'0';
+        // Earlier versions stored widths as DWORDs.
+        width = Wh_GetIntSetting(setting);
+    } else if (*saved >= L'1' && *saved <= L'9') {
+        for (PCWSTR digit = saved; *digit; ++digit) {
+            if (*digit < L'0' || *digit > L'9' || width > maximum) {
+                width = 0;
+                break;
+            }
+            width = width * 10 + (*digit - L'0');
+        }
     }
     if (saved) Wh_FreeStringSetting(saved);
-    return width >= kMinimumWidth && width <= kOriginalWidth ? width : kOriginalWidth;
+    return width >= minimum && width <= maximum ? width : fallback;
 }
 
 DWORD WINAPI WaitForEdge(void*) {
@@ -242,8 +378,9 @@ BOOL Wh_ModInit() {
     }
     LocalFree(args);
     if (!browser) return FALSE;
-    requestedWidth = ReadPinnedWidth();
-    if (requestedWidth == kOriginalWidth) return TRUE;
+    requestedWidth = ReadWidth(L"pinnedTabWidth", kMinimumWidth, kOriginalWidth, kOriginalWidth);
+    minimumDragAreaWidth = ReadWidth(L"minimumDragAreaWidth", 10, 100, kDefaultDragAreaWidth);
+    if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == kDefaultDragAreaWidth) return TRUE;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
     if (module) return Install(module);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);

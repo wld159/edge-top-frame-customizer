@@ -1,5 +1,41 @@
 ﻿# 빌드 및 시험 결과
 
+## 0.2.5 drag width and restore
+
+On December 2, 2026, Windhawk 1.7.3 loaded 0.2.5 in an isolated copy of Edge 158.0.4370.45 x64 at 100% scaling. For each setting, a fresh profile opened 28 tabs. The [pointer test](../tests/Measure-EdgeDragArea.ps1) measured the continuous caption hit target and moved the restored window, first at 825 DIP and then at 690 DIP.
+
+| Setting | Window width | Visible fixture tabs in UI Automation | Grab handle / caption target | Drag offset | Window movement (px) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 DIP | 825 DIP | 28 | 10 / 10 DIP | 8 DIP | +56, +28 |
+| 10 DIP | 690 DIP | 28 | 10 / 10 DIP | 8 DIP | +56, +28 |
+| 42 DIP | 825 DIP | 28 | 42 / 42 DIP | 40 DIP | +48, +24 |
+| 42 DIP | 690 DIP | 27 | 42 / 42 DIP | 40 DIP | +56, +28 |
+| 100 DIP | 825 DIP | 28 | 100 / 100 DIP | 98 DIP | +56, +28 |
+| 100 DIP | 690 DIP | 23 | 100 / 100 DIP | 98 DIP | +56, +28 |
+
+All six drags preserved the window size. The temporary Windhawk registration, DLL, copied browser and profiles were removed after the trial.
+
+In separate English and Korean Windows settings form tests, the width menu offered 10 through 100 DIP in 1-DIP steps and displayed the 42-DIP default. The Apply button saved 100 and 10 in turn. The drag-area restore button then selected and saved 42 while the pinned-tab width stayed at 52. The tests used a temporary registry key. A legacy saved value of 0 opened at 42 DIP.
+
+## 0.2.4 minimum drag area width
+
+On December 2, 2026, Windhawk 1.7.3 loaded the test DLL in a normally launched copy of Edge 158.0.4370.45 x64. Each run opened 28 local tabs in a fresh profile at 200% scaling. The same restored window was resized from 825 to 690 DIP. The [acceptance test](../tests/Measure-EdgeDragArea.ps1) measured the contiguous caption hit target and dragged the window from its far end. All six drags preserved the window size.
+
+| Trial | Window width | Tabs exposed by UI Automation | Grab handle / caption target | Drag offset | Window movement (px) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before registration | 825 DIP | 28 | 42 / 42 DIP | 41 DIP | +56, +28 |
+| Before registration | 690 DIP | 28 | 42 / 42 DIP | 41 DIP | +56, +28 |
+| Minimum set to 100 DIP | 825 DIP | 28 | 100 / 100 DIP | 99 DIP | +48, +24 |
+| Minimum set to 100 DIP | 690 DIP | 24 | 100 / 100 DIP | 99 DIP | +48, +24 |
+| After removal and restart | 825 DIP | 28 | 42 / 42 DIP | 41 DIP | +48, +24 |
+| After removal and restart | 690 DIP | 28 | 42 / 42 DIP | 41 DIP | +56, +28 |
+
+The first tab narrowed from 37 to 35 DIP at 825 DIP. At 690 DIP it was 32 DIP wide in all three runs. The configured window exposed 24 tabs to UI Automation after narrowing from 825 DIP with 28 tabs. The acceptance test observed the remaining caption space and the window rectangle directly.
+
+The PDB-free mod raises the preferred width of the horizontal `FrameGrabHandle` during layout. It checks the Edge image hash, the handle's virtual method table entry and the complete preferred-size method. Chromium's horizontal strip also gives this child a preferred size and reserves that space during layout. [Chromium grab handle](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#103)
+
+The trial registration targeted only the copied executable and used the native pinned-tab setting of 72 DIP. The installed 0.2.3 mod was present in all three runs. The trial DLL appeared only in the configured run and was removed with its registration, test profiles and browser copy. These measurements cover a restored window at 200% scaling.
+
 ## 0.2.3 width-only settings
 
 The Windhawk 1.7.3 settings parser found one setting, `pinnedTabWidth`, with 41 choices and a default of 72 DIP. The x64 build completed without compiler or linker warnings. The installed DLL was 71,168 bytes with SHA-256 `1F40C26FD8CB8C54B867FBEED4BE79C4183E5942AAF3662FA2CE6C3FC13BF449`.
@@ -109,7 +145,7 @@ $flags = @(
     '-std=c++23', '-O2', '-Wall', '-shared', '-DUNICODE', '-D_UNICODE',
     '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00', '-D_WIN32_IE=0x0A00',
     '-DNTDDI_VERSION=0x0A000008', '-D__USE_MINGW_ANSI_STDIO=0', '-DWH_MOD',
-    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.3"',
+    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.5"',
     $engineLib, '-x', 'c++', $source, '-include', 'windhawk_api.h',
     '-target', 'x86_64-w64-mingw32', '-lbcrypt', '-lshell32', '-Wl,--export-all-symbols', '-o', $output
 )
@@ -178,3 +214,26 @@ if ($LASTEXITCODE -ne 0) { throw "Windhawk compile failed ($LASTEXITCODE)" }
 2026-12-02, Edge 158.0.4370.45 x64에서 Microsoft TTD 1.11.611.0과 WinDbg 번들 1.11.618.0으로 각각 연결을 시도했다. 두 번 모두 원본 고정 탭 72 DIP를 확인한 다음, 섀도 스택 보호를 활성화한 프로세스에 대한 녹화가 초기화 단계에서 거부됐다. 복원 동작을 담은 재생 파일은 0개였다.
 
 **이전 TTD 실행에서 Windhawk의 40 / 32 DIP 확보 공간은 모두 미측정이었다.** 앞선 표의 0 DIP는 네이티브 검사기의 공통 뷰 속성을 변경한 별도 실험에서 관측한 값이다. [녹화기별 결과 및 원문 오류](symbol-investigation.md#관리자-권한-ttd-녹화-결과)
+
+## Minimum drag area on a crowded horizontal strip
+
+On December 2, 2026, Edge 158.0.4370.45 x64 was started with 28 local fixture tabs in a separate profile at 200% display scaling. The restored window was measured at 825 DIP wide, narrowed to 690 DIP, and measured again. The regular tabs were 32–37 DIP wide. The normally launched browser had Windhawk and the installed 0.2.3 mod loaded.
+
+The [drag area acceptance test](../tests/Measure-EdgeDragArea.ps1) measures the contiguous Windows caption hit target on the horizontal centerline of the grab handle. It presses the left mouse button near the far end of the requested width, moves the pointer 64 pixels right and 32 down, releases it, and measures the actual window rectangle.
+
+| Launch and layout | Window width | Fixture tabs reported by UI Automation | Grab handle | Draggable width | Drag point from start | Window displacement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal, installed 0.2.3 | 825 DIP | 28 | 42 DIP | 42 DIP | 41 DIP | +56, +28 px |
+| Normal, installed 0.2.3 | 690 DIP | 28 | 42 DIP | 42 DIP | 41 DIP | +56, +28 px |
+| Isolated UI inspector, 58 DIP added to trailing layout margin | 825 DIP | 28 | 42 DIP | 100 DIP | 99 DIP | +56, +28 px |
+| Same diagnostic window after resize | 690 DIP | 24 | 42 DIP | 100 DIP | 99 DIP | +56, +28 px |
+
+The window retained its size during each drag. The normal launch passed the 42-DIP test and failed the 100-DIP test at both widths. The 100-DIP results came from editing the strip's layout margin in the native UI inspector. The normal-launch test rejects debugging flags. A Windhawk setting for the wider area remains unverified.
+
+The [Chromium 158 horizontal strip source](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#103) gives the grab handle a preferred size of 42 × 0 DIP. Both Edge runs reported a 42-DIP handle. Its accessible width alone would have missed the extra 58 DIP of usable caption space.
+
+### Why the normal launch stayed at 42 DIP
+
+The installed 0.2.3 mod changes the pinned-width field returned for an individual tab. It has no setting or call that writes the parent strip's trailing layout margin. The extra 58 DIP in the diagnostic run came from setting the parent layout's `InteriorMargin` in that test window. Opening a new window in a normal browser process did not apply that edit.
+
+In the normal process, the tab strip and grab handle reported no separate native window handles through UI Automation. The accessible controls exposed no resize pattern. Those interfaces permitted measurement and hit testing, but did not provide a way to set the parent margin. The available build information did not identify a verified normal-launch setter. The checklist item stays open until the mod applies the margin on startup and passes the same resize and pointer-drag test.

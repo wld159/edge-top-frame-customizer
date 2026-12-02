@@ -1,7 +1,12 @@
 ﻿#Requires -Version 5.1
+[CmdletBinding(DefaultParameterSetName='Pinned')]
 param(
     [ValidatePattern('\A(?:3[2-9]|[4-6][0-9]|7[0-2])\z')]
-    [string]$SaveWidth
+    [Parameter(ParameterSetName='Pinned')]
+    [string]$SaveWidth,
+    [Parameter(ParameterSetName='Drag')]
+    [ValidatePattern('\A(?:[1-9][0-9]|100)\z')]
+    [string]$SaveDragAreaWidth
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,25 +21,35 @@ function Get-Text([string]$english, [string]$korean) {
     return $english
 }
 
-function Get-SavedWidth {
+function Get-SavedWidth([switch]$DragArea) {
     $key = $registry.OpenSubKey("$modPath\Settings")
     if (!$key) { throw (Get-Text 'Check that Edge Top Frame Customizer is installed in Windhawk.' 'Windhawk에 Edge 상단 프레임 사용자 지정 Mod가 설치되어 있는지 확인해 주세요.') }
     try {
+        if ($DragArea) {
+            $value = [string]$key.GetValue('minimumDragAreaWidth')
+            if ($value -cmatch '\A(?:[1-9][0-9]|100)\z') { return [int]$value }
+            return 42
+        }
         $value = [string]$key.GetValue('pinnedTabWidth')
         if ($value -cmatch '\A(?:3[2-9]|[4-6][0-9]|7[0-2])\z') { return [int]$value }
         return 72
     } finally { $key.Dispose() }
 }
 
-function Set-SavedWidth([int]$width) {
-    if ($width -lt 32 -or $width -gt 72) { throw (Get-Text 'Choose a width between 32 and 72 DIP.' '32~72 DIP 중에서 선택해 주세요.') }
+function Set-SavedWidth([int]$width, [switch]$DragArea) {
+    if ($DragArea) {
+        if ($width -lt 10 -or $width -gt 100) { throw (Get-Text 'Choose 10–100 DIP.' '10~100 DIP 중에서 선택해 주세요.') }
+    } elseif ($width -lt 32 -or $width -gt 72) { throw (Get-Text 'Choose a width between 32 and 72 DIP.' '32~72 DIP 중에서 선택해 주세요.') }
     $mod = $registry.OpenSubKey($modPath, $true)
     if (!$mod) { throw (Get-Text 'The Windhawk mod could not be found.' 'Windhawk Mod를 찾을 수 없습니다.') }
     try {
-        if ($mod.GetValue('Version') -ne '0.2.3') { throw (Get-Text 'This settings window requires mod version 0.2.3.' '이 설정 창은 Mod 0.2.3용입니다.') }
+        $version = $mod.GetValue('Version')
+        if ($DragArea -and $version -ne '0.2.5') { throw (Get-Text 'Drag area settings require mod version 0.2.5.' '드래그 영역 설정에는 Mod 0.2.5가 필요합니다.') }
+        if ($version -notin @('0.2.3', '0.2.4', '0.2.5')) { throw (Get-Text 'Unsupported mod version.' '지원하지 않는 Mod 버전입니다.') }
         $settings = $mod.OpenSubKey('Settings', $true)
         if (!$settings) { throw (Get-Text 'The Windhawk settings could not be found.' 'Windhawk 설정을 찾을 수 없습니다.') }
-        try { $settings.SetValue('pinnedTabWidth', [string]$width, 'String') }
+        $name = if ($DragArea) { 'minimumDragAreaWidth' } else { 'pinnedTabWidth' }
+        try { $settings.SetValue($name, [string]$width, 'String') }
         finally { $settings.Dispose() }
         $seconds = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -band 0x7fffffff
         $mod.SetValue('SettingsChangeTime', [int]$seconds, 'DWord')
@@ -43,6 +58,11 @@ function Set-SavedWidth([int]$width) {
 
 if ($PSBoundParameters.ContainsKey('SaveWidth')) {
     try { Set-SavedWidth ([int]$SaveWidth); exit 0 }
+    catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+}
+
+if ($PSBoundParameters.ContainsKey('SaveDragAreaWidth')) {
+    try { Set-SavedWidth ([int]$SaveDragAreaWidth) -DragArea; exit 0 }
     catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
 }
 
@@ -85,28 +105,65 @@ $panel.Controls.Add($save, 0, 1)
 $panel.Controls.Add($restore, 1, 1)
 $form.AcceptButton = $save
 
+$mod = $registry.OpenSubKey($modPath)
+$hasDragArea = $false
+if ($mod) {
+    try { $hasDragArea = $mod.GetValue('Version') -eq '0.2.5' }
+    finally { $mod.Dispose() }
+}
+if ($hasDragArea) {
+    $dragLabel = [Windows.Forms.Label]::new()
+    $dragLabel.Text = (Get-Text 'Minimum drag area width (DIP) · Default: 42 DIP' '최소 드래그 영역 너비 (DIP) · 기본값: 42 DIP')
+    $dragLabel.AutoSize = $true
+    $dragLabel.Anchor = 'Left'
+    $dragChoice = [Windows.Forms.ComboBox]::new()
+    $dragChoice.DropDownStyle = 'DropDownList'
+    $dragChoice.Anchor = 'Left, Right'
+    foreach ($width in 10..100) { [void]$dragChoice.Items.Add($width) }
+    $dragSave = [Windows.Forms.Button]::new()
+    $dragSave.Text = (Get-Text 'Apply drag width' '드래그 너비 적용')
+    $dragSave.AutoSize = $true
+    $dragRestore = [Windows.Forms.Button]::new()
+    $dragRestore.Text = (Get-Text 'Restore default (42 DIP)' '기본값으로 복원 (42 DIP)')
+    $dragRestore.AutoSize = $true
+    $panel.Controls.Add($dragLabel, 0, 2)
+    $panel.Controls.Add($dragChoice, 1, 2)
+    $panel.Controls.Add($dragSave, 0, 3)
+    $panel.Controls.Add($dragRestore, 1, 3)
+    $dragChoice.Add_Enter({ $form.AcceptButton = $dragSave })
+    $choice.Add_Enter({ $form.AcceptButton = $save })
+    $dragSave.Add_Click({ Save-Choice ([int]$dragChoice.SelectedItem) -DragArea })
+    $dragRestore.Add_Click({ Save-Choice 42 -DragArea })
+}
+
 $status = [Windows.Forms.Label]::new()
 $status.AutoSize = $true
 $status.Margin = [Windows.Forms.Padding]::new(3, 10, 3, 3)
-$panel.Controls.Add($status, 0, 2)
+$panel.Controls.Add($status, 0, 4)
 $panel.SetColumnSpan($status, 2)
 
 $scope = [Windows.Forms.Label]::new()
 $scope.AutoSize = $true
 $scope.Text = (Get-Text "Tested on Windows 11 x64 with Edge 158.0.4370.45`nHorizontal, non-split pinned tabs · 32–72 DIP" "검증 환경  Windows 11 x64 · Edge 158.0.4370.45`n지원 대상  가로 고정 탭(비분할) · 32~72 DIP")
-$panel.Controls.Add($scope, 0, 3)
+$panel.Controls.Add($scope, 0, 5)
 $panel.SetColumnSpan($scope, 2)
 
-function Save-Choice([int]$width) {
+function Save-Choice([int]$width, [switch]$DragArea) {
     try {
-        try { Set-SavedWidth $width }
+        try { Set-SavedWidth $width -DragArea:$DragArea }
         catch [System.UnauthorizedAccessException], [System.Security.SecurityException] {
             $windowsPS = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
-            $arguments = "-NoProfile -File ""$scriptPath"" -SaveWidth $width"
+            $option = if ($DragArea) { '-SaveDragAreaWidth' } else { '-SaveWidth' }
+            $arguments = "-NoProfile -File ""$scriptPath"" $option $width"
             $writer = Start-Process $windowsPS -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru
             if ($writer.ExitCode -ne 0) { throw (Get-Text 'The width could not be saved.' '너비를 저장하지 못했습니다.') }
         }
-        if ((Get-SavedWidth) -ne $width) { throw (Get-Text 'The saved width differs from the selection.' '저장된 너비를 다시 확인해 주세요.') }
+        if ((Get-SavedWidth -DragArea:$DragArea) -ne $width) { throw (Get-Text 'The saved width differs from the selection.' '저장된 너비를 다시 확인해 주세요.') }
+        if ($DragArea) {
+            $dragChoice.SelectedItem = $width
+            $status.Text = (Get-Text "Drag area saved at $width DIP · Restart Edge to apply" "드래그 영역 $width DIP 저장됨 · Edge 재시작 필요")
+            return
+        }
         $choice.SelectedItem = $width
         $status.Text = (Get-Text "Saved $width DIP · Restart Edge to apply" "$width DIP 저장됨 · Edge 재시작 필요")
         $expected = if ($width -eq 72) {
@@ -150,6 +207,7 @@ If the layout still looks unchanged, resize the window once.
 $save.Add_Click({ Save-Choice ([int]$choice.SelectedItem) })
 $restore.Add_Click({ Save-Choice 72 })
 try {
+    if ($hasDragArea) { $dragChoice.SelectedItem = Get-SavedWidth -DragArea }
     $choice.SelectedItem = Get-SavedWidth
     $status.Text = (Get-Text 'Restart Edge after saving to apply the selected width.' '저장한 너비는 다음 Edge 재시작부터 적용됩니다.')
     [void]$form.ShowDialog()

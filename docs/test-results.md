@@ -1,5 +1,22 @@
 ﻿# 빌드 및 시험 결과
 
+## 0.2.6 Touch mode and drag width
+
+On December 2, 2026, the Windhawk 1.7.3 engine loaded the combined mod in a copy of Edge 158.0.4370.45 x64 on Windows 11. Each drag width was saved before launching a fresh profile with 28 local tabs in a restored 1280-DIP-wide window at 100% scaling. Saving On and Off called Edge's native preference service in the same running process. The original fixture window remained open throughout. The [pointer test](../tests/Measure-EdgeDragArea.ps1) checked the UI Automation bounds and the contiguous Windows caption hit target before dragging near its far end.
+
+| Selected drag width | Touch | Grab handle / caption (DIP) | Tab row / toolbar (DIP) | Drag offset (DIP) | Window movement (px) |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 10 DIP | Off | 10 / 10 | 41 / 40 | 8 | +56, +28 |
+| 10 DIP | On | 10 / 10 | 47 / 52 | 8 | +56, +28 |
+| 42 DIP | Off | 42 / 42 | 41 / 40 | 40 | +56, +28 |
+| 42 DIP | On | 44 / 44 | 47 / 52 | 40 | +56, +28 |
+| 100 DIP | Off | 100 / 100 | 41 / 40 | 98 | +56, +28 |
+| 100 DIP | On | 100 / 100 | 47 / 52 | 98 | +56, +28 |
+
+All six drags moved the window and preserved its size. Before the integration fix, selecting 10 DIP produced a 44-DIP grip with Touch On. Edge uses a 44-DIP native grip in that mode. The combined mod recognizes this native size when applying a custom width. Selecting the default (42) restores Edge's native grip in either mode.
+
+The Korean-language fixture repeated the 10-DIP On and Off cases with the same dimensions and displacement. On a separate start with the disposable profile set to Off and Windhawk preset to On, the tab row measured 47 DIP. Edge saved the value 1 on shutdown. Starting the same profile with Windhawk preset to Off produced a 41-DIP row and saved 2. With **Use Edge's setting** selected, a profile seeded with On kept both its 47-DIP row and its native value of 1.
+
 ## 0.2.5 drag width and restore
 
 On December 2, 2026, Windhawk 1.7.3 loaded 0.2.5 in an isolated copy of Edge 158.0.4370.45 x64 at 100% scaling. For each setting, a fresh profile opened 28 tabs. The [pointer test](../tests/Measure-EdgeDragArea.ps1) measured the continuous caption hit target and moved the restored window, first at 825 DIP and then at 690 DIP.
@@ -145,9 +162,9 @@ $flags = @(
     '-std=c++23', '-O2', '-Wall', '-shared', '-DUNICODE', '-D_UNICODE',
     '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00', '-D_WIN32_IE=0x0A00',
     '-DNTDDI_VERSION=0x0A000008', '-D__USE_MINGW_ANSI_STDIO=0', '-DWH_MOD',
-    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.5"',
+    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.6"',
     $engineLib, '-x', 'c++', $source, '-include', 'windhawk_api.h',
-    '-target', 'x86_64-w64-mingw32', '-lbcrypt', '-lshell32', '-Wl,--export-all-symbols', '-o', $output
+    '-target', 'x86_64-w64-mingw32', '-lbcrypt', '-lshell32', '-lcomctl32', '-Wl,--export-all-symbols', '-o', $output
 )
 & $compiler @flags
 if ($LASTEXITCODE -ne 0) { throw "Windhawk compile failed ($LASTEXITCODE)" }

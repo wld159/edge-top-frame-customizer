@@ -1,6 +1,6 @@
 ﻿# Edge Top Frame Customizer
 
-Adjust pinned tab width and reserve space to drag the window from Microsoft Edge's horizontal tab strip. Version **0.2.5** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
+Choose Edge Touch mode, adjust pinned tab width and reserve space to drag the window from the horizontal tab strip. Version **0.2.6** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
 
 ## Which part of Edge changes?
 
@@ -23,13 +23,24 @@ The diagram compares the native **72 DIP** layout with a saved width of **40 DIP
 | 40 DIP | 108 DIP | 96 DIP |
 | 32 DIP | 84 DIP | 120 DIP |
 
-The diagram uses measurements from Edge at 200% scaling with three horizontal, non-split pinned tabs and one regular tab. Vertical and split tabs, icon size, padding, and the sizes of the new-tab (+), workspace, vertical-tab toggle and window-control buttons are outside the scope of this version. [Measurement records and captures (Korean)](docs/test-results.md)
+The diagram uses measurements from Edge at 200% scaling with three horizontal, non-split pinned tabs and one regular tab. The pinned-width setting applies to horizontal, non-split pinned tabs. [Measurement records and captures (Korean)](docs/test-results.md)
 
 ### Minimum drag area width (`minimumDragAreaWidth`)
 
-In Windhawk's **Settings**, choose **10–100 DIP** for **Minimum drag area width (DIP)**, save and restart Edge. Choose **10 DIP** to leave more room for tabs on a crowded strip or **100 DIP** for a wider grip. A window with fewer tabs can have additional draggable space. **42 DIP** restores the native handle. Missing values, the old native setting of 0 and out-of-range values use this default.
+In Windhawk's **Settings**, choose **10–100 DIP** for **Minimum drag area width (DIP)**, save and restart Edge. Choose **10 DIP** to leave more room for tabs on a crowded strip or **100 DIP** for a wider grip. A window with fewer tabs can have additional draggable space. **42 DIP** restores Edge's native handle, which measures **42 DIP with Touch mode off** and **44 DIP with it on** on the verified build. Missing values, the old native setting of 0 and out-of-range values use this default.
 
 With 28 tabs open, the draggable area measured 10, 42 and 100 DIP at the corresponding settings, both before and after narrowing the window from 825 to 690 DIP. Dragging from inside each area moved the window. [Normal-launch measurements](docs/test-results.md#025-drag-width-and-restore)
+
+### Edge Touch mode
+
+In Windhawk, open **Edge Top Frame Customizer → Settings → Edge Touch mode**, choose **On** or **Off**, and save. The dropdown shows the saved choice and the measured heights for that layout. **Use Edge's setting** (default) leaves the browser in control, including a mode you previously selected.
+
+| Windhawk choice | Horizontal tab row | Address toolbar |
+| --- | ---: | ---: |
+| On | 47 DIP | 52 DIP |
+| Off | 41 DIP | 40 DIP |
+
+Edge Touch mode changes the browser layout, including button hit areas. Saving On or Off updates Edge's native `browser.touch_mode` preference in the browser process. Open windows adopt the layout immediately, and Edge saves the choice for subsequent launches. [Measured heights and icon alignment](docs/tab-strip-height.md)
 
 ## Install and apply
 

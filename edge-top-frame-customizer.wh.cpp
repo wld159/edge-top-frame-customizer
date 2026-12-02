@@ -5,7 +5,7 @@
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
 // @description     Set the width of horizontal, non-split pinned tabs on the verified Edge 158 x64 build.
 // @description:ko-KR 검증된 Edge 158 x64에서 상단 가로 표시줄의 비분할 고정 탭 너비를 조정합니다.
-// @version         0.2.2
+// @version         0.2.3
 // @include         msedge.exe
 // @architecture    x86-64
 // @compilerOptions -lbcrypt -lshell32
@@ -14,7 +14,7 @@
 // ==WindhawkModReadme==
 /*
 For the verified x64 Edge 158.0.4370.45 image only. Restart the browser
-after changing settings. Diagnostic mode preserves the original layout.
+after changing settings. Choose 72 DIP to restore the native tab width.
 */
 // ==/WindhawkModReadme==
 
@@ -67,9 +67,6 @@ after changing settings. Diagnostic mode preserves the original layout.
   - "70": "70 DIP"
   - "71": "71 DIP"
   - "72": "72 DIP"
-- diagnosticOnly: true
-  $name: Diagnostic only
-  $description: Keep the original width and log the first matching tab.
 */
 // ==/WindhawkModSettings==
 
@@ -92,8 +89,6 @@ const void* tabVtable;
 constexpr int kMinimumWidth = 32;
 constexpr int kOriginalWidth = 72;
 int requestedWidth;
-bool diagnostic;
-volatile LONG logged;
 HANDLE stopEvent;
 HANDLE setupThread;
 
@@ -159,11 +154,7 @@ TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     // this chain while producing the original metrics for the validated class.
     auto mode = Field<GetMode>(Field<const void*>(controller, 0), 0x38);
     if (mode(controller) != 1) return sizes;
-    if (InterlockedCompareExchange(&logged, 1, 0) == 0) {
-        Wh_Log(L"Horizontal pinned tab: original %d DIP, setting %d, diagnostic %d",
-               sizes->pinned, requestedWidth, diagnostic);
-    }
-    if (!diagnostic && requestedWidth < sizes->pinned) sizes->pinned = requestedWidth;
+    sizes->pinned = requestedWidth;
     return sizes;
 }
 
@@ -252,8 +243,7 @@ BOOL Wh_ModInit() {
     LocalFree(args);
     if (!browser) return FALSE;
     requestedWidth = ReadPinnedWidth();
-    diagnostic = Wh_GetIntSetting(L"diagnosticOnly") != 0;
-    if (!diagnostic && requestedWidth == kOriginalWidth) return TRUE;
+    if (requestedWidth == kOriginalWidth) return TRUE;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
     if (module) return Install(module);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);

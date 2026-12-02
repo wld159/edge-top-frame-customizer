@@ -1,6 +1,6 @@
 ﻿<svg xmlns="http://www.w3.org/2000/svg" width="880" height="338" viewBox="0 0 880 338" role="img" aria-labelledby="title desc">
-  <title id="title">Effect of Diagnostic only with pinned tab width set to 40 DIP</title>
-  <desc id="desc">Measured layout schematic. With diagnostics on, pinned tabs A, B and C use 72 DIP each and the regular tab starts at 204 DIP. With diagnostics off, they use 40 DIP and the regular tab starts at 108 DIP. The regular tab is 256 DIP wide in both rows.</desc>
+  <title id="title">Pinned tabs at the native 72 DIP width and at 40 DIP</title>
+  <desc id="desc">Measured layout schematic. At the native width of 72 DIP, pinned tabs A, B and C put the first regular tab at 204 DIP. At 40 DIP, the regular tab starts at 108 DIP. The regular tab is 256 DIP wide in both rows.</desc>
   <style>
     text { font-family: "Segoe UI", Arial, sans-serif; }
     .mode { fill: #142e3a; font-size: 18px; font-weight: 650; }
@@ -13,7 +13,7 @@
   </style>
   <rect width="880" height="338" rx="12" fill="#f8fafb"/>
   <g transform="translate(0 8)">
-    <text x="30" y="20" class="mode">Diagnostic only on</text>
+    <text x="30" y="20" class="mode">Native width</text>
     <g transform="translate(0 12)">
       <path d="M106.25 46v-7h126v7" class="bracket"/>
       <text x="169.25" y="34" class="dim" text-anchor="middle">72 DIP</text>
@@ -32,7 +32,7 @@
   </g>
   <path d="M30 151H849" stroke="#cbd4db"/>
   <g transform="translate(0 163)">
-    <text x="30" y="20" class="mode">Diagnostic only off</text>
+    <text x="30" y="20" class="mode">Compact width</text>
     <g transform="translate(0 12)">
       <path d="M106.25 46v-7h70v7" class="bracket"/>
       <text x="141.25" y="34" class="dim" text-anchor="middle">40 DIP</text>

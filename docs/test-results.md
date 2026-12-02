@@ -1,5 +1,23 @@
 ﻿# 빌드 및 시험 결과
 
+## 0.2.3 width-only settings
+
+The Windhawk 1.7.3 settings parser found one setting, `pinnedTabWidth`, with 41 choices and a default of 72 DIP. The x64 build completed without compiler or linker warnings. The installed DLL was 71,168 bytes with SHA-256 `1F40C26FD8CB8C54B867FBEED4BE79C4183E5942AAF3662FA2CE6C3FC13BF449`.
+
+The isolated test registration retained the obsolete `diagnosticOnly=1` value throughout the first six cases. Each run used a new Edge 158.0.4370.45 process with three horizontal pinned tabs and one regular tab at 200% scaling. UI Automation measured all four tabs after resizing the window and restoring its original size. The regular tab was 256 DIP wide in every case.
+
+| Stored width | Width of each pinned tab | First regular tab, from window left |
+| --- | ---: | ---: |
+| Missing | 72 DIP | 204 DIP |
+| 40 (string) | 40 DIP | 108 DIP |
+| 32 (string) | 32 DIP | 84 DIP |
+| 72 (restored) | 72 DIP | 204 DIP |
+| 52 (legacy DWORD) | 52 DIP | 144 DIP |
+| 73 (out of range) | 72 DIP | 204 DIP |
+| 52 (updated installation, separate profile) | 52 DIP | 144 DIP |
+
+The installed registration retained its enabled state and saved width of 52 DIP. Its settings key contained only `pinnedTabWidth`. In both English and Korean, the settings window passed Apply, Restore and failed-save checks against a test registry. The Start menu helper also displayed the saved 52 DIP and both buttons. The daily browser profile was not restarted.
+
 ## Edge Top Frame Customizer 이름 변경 검증
 
 2026-12-02, Mod 0.2.2를 새 ID `local@edge-top-frame-customizer`로 x64 빌드해 설치했다. 번들 Clang 컴파일·링크가 경고 없이 성공했다. DLL은 71,680바이트이며 SHA-256은 `EDEA37CFD75AD5FFDCEA1180DD226EABC8C93CB1DF0366A67DBE42C0B82F4C7C`다. 이전 전후의 Windhawk 등록을 대조해 Mod ID와 DLL 파일명을 제외한 값이 일치하는지 확인했다.
@@ -91,7 +109,7 @@ $flags = @(
     '-std=c++23', '-O2', '-Wall', '-shared', '-DUNICODE', '-D_UNICODE',
     '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00', '-D_WIN32_IE=0x0A00',
     '-DNTDDI_VERSION=0x0A000008', '-D__USE_MINGW_ANSI_STDIO=0', '-DWH_MOD',
-    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.2"',
+    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.3"',
     $engineLib, '-x', 'c++', $source, '-include', 'windhawk_api.h',
     '-target', 'x86_64-w64-mingw32', '-lbcrypt', '-lshell32', '-Wl,--export-all-symbols', '-o', $output
 )

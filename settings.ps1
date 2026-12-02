@@ -31,7 +31,7 @@ function Set-SavedWidth([int]$width) {
     $mod = $registry.OpenSubKey($modPath, $true)
     if (!$mod) { throw (Get-Text 'The Windhawk mod could not be found.' 'Windhawk Mod를 찾을 수 없습니다.') }
     try {
-        if ($mod.GetValue('Version') -ne '0.2.2') { throw (Get-Text 'This settings window requires mod version 0.2.2.' '이 설정 창은 Mod 0.2.2용입니다.') }
+        if ($mod.GetValue('Version') -ne '0.2.3') { throw (Get-Text 'This settings window requires mod version 0.2.3.' '이 설정 창은 Mod 0.2.3용입니다.') }
         $settings = $mod.OpenSubKey('Settings', $true)
         if (!$settings) { throw (Get-Text 'The Windhawk settings could not be found.' 'Windhawk 설정을 찾을 수 없습니다.') }
         try { $settings.SetValue('pinnedTabWidth', [string]$width, 'String') }
@@ -122,7 +122,7 @@ Edge 주소창에 다음 주소를 입력하고 Enter를 누르세요.
 edge://restart
 
 적용 시험
-Windhawk에서 Mod를 켜고 진단 모드를 끈 상태로 시험하세요.
+Windhawk에서 Mod가 켜져 있는지 확인하세요.
 같은 크기의 가로 창에 고정 탭 3개와 일반 탭 1개를 두세요.
 $expected
 변화가 보이지 않으면 창의 가로 크기를 한 번 바꿔 보세요.
@@ -133,7 +133,7 @@ Saved $width DIP. Save any work in your open tabs, then enter
 edge://restart in the Edge address bar and press Enter.
 
 Check the result
-Enable the mod and turn off Diagnostic only in Windhawk.
+Make sure the mod is enabled in Windhawk.
 Use three pinned tabs followed by one regular tab in a horizontal tab strip.
 Compare the tab positions at the same window size.
 $expected

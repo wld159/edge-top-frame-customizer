@@ -10,7 +10,7 @@
 ## Vertical tabs
 
 - [ ] **Collapsed pane width** — Adjust the width of the icon column when the vertical tab pane is collapsed. Measure the shift of the adjacent web content edge at the same window size.
-- [ ] **Tab row height** — Adjust the height of each tab row in the expanded pane. With the same tabs and window height, compare how many full rows fit before and after the change.
+- [ ] ~~**Tab row height** — Adjust the height of each tab row in the expanded pane.~~ : Currently infeasible on Edge 158.0.4370.45 x64. The public interfaces checked expose no row-height setting. With 24 ordinary tabs in a 377-DIP viewport, the 24-DIP inspector layout fit 13 full rows. Resizing the window or restarting Edge restored 32-DIP rows and 10 full rows. [Vertical tabs policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/verticaltabsallowed)
 
 ## Window frame
 

@@ -19,7 +19,7 @@ The Korean-language fixture repeated the 10-DIP On and Off cases with the same d
 
 ## 0.2.5 drag width and restore
 
-On December 2, 2026, Windhawk 1.7.3 loaded 0.2.5 in an isolated copy of Edge 158.0.4370.45 x64 at 100% scaling. For each setting, a fresh profile opened 28 tabs. The [pointer test](../tests/Measure-EdgeDragArea.ps1) measured the continuous caption hit target and moved the restored window, first at 825 DIP and then at 690 DIP.
+On December 2, 2026, Windhawk 1.7.3 loaded 0.2.5 in an isolated copy of Edge 158.0.4370.45 x64 at 100% scaling. For each setting, a fresh profile opened 28 tabs. The pointer test measured the continuous caption hit target and moved the restored window, first at 825 DIP and then at 690 DIP.
 
 | Setting | Window width | Visible fixture tabs in UI Automation | Grab handle / caption target | Drag offset | Window movement (px) |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,7 +36,7 @@ In separate English and Korean Windows settings form tests, the width menu offer
 
 ## 0.2.4 minimum drag area width
 
-On December 2, 2026, Windhawk 1.7.3 loaded the test DLL in a normally launched copy of Edge 158.0.4370.45 x64. Each run opened 28 local tabs in a fresh profile at 200% scaling. The same restored window was resized from 825 to 690 DIP. The [acceptance test](../tests/Measure-EdgeDragArea.ps1) measured the contiguous caption hit target and dragged the window from its far end. All six drags preserved the window size.
+On December 2, 2026, Windhawk 1.7.3 loaded the test DLL in a normally launched copy of Edge 158.0.4370.45 x64. Each run opened 28 local tabs in a fresh profile at 200% scaling. The same restored window was resized from 825 to 690 DIP. The acceptance test measured the contiguous caption hit target and dragged the window from its far end. All six drags preserved the window size.
 
 | Trial | Window width | Tabs exposed by UI Automation | Grab handle / caption target | Drag offset | Window movement (px) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -236,7 +236,7 @@ if ($LASTEXITCODE -ne 0) { throw "Windhawk compile failed ($LASTEXITCODE)" }
 
 On December 2, 2026, Edge 158.0.4370.45 x64 was started with 28 local fixture tabs in a separate profile at 200% display scaling. The restored window was measured at 825 DIP wide, narrowed to 690 DIP, and measured again. The regular tabs were 32–37 DIP wide. The normally launched browser had Windhawk and the installed 0.2.3 mod loaded.
 
-The [drag area acceptance test](../tests/Measure-EdgeDragArea.ps1) measures the contiguous Windows caption hit target on the horizontal centerline of the grab handle. It presses the left mouse button near the far end of the requested width, moves the pointer 64 pixels right and 32 down, releases it, and measures the actual window rectangle.
+The drag area acceptance test measures the contiguous Windows caption hit target on the horizontal centerline of the grab handle. It presses the left mouse button near the far end of the requested width, moves the pointer 64 pixels right and 32 down, releases it, and measures the actual window rectangle.
 
 | Launch and layout | Window width | Fixture tabs reported by UI Automation | Grab handle | Draggable width | Drag point from start | Window displacement |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

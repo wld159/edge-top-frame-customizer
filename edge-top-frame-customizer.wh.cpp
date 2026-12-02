@@ -3,9 +3,9 @@
 // @id              edge-top-frame-customizer
 // @name            Edge Top Frame Customizer
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
-// @description     Set the width of horizontal, non-split pinned tabs on the verified Edge 158 x64 build.
-// @description:ko-KR 검증된 Edge 158 x64에서 상단 가로 표시줄의 비분할 고정 탭 너비를 조정합니다.
-// @version         0.2.3
+// @description     Adjust pinned tab width and reserve space for dragging the horizontal tab strip on the verified Edge 158 x64 build.
+// @description:ko-KR 검증된 Edge 158 x64에서 가로 고정 탭 너비와 창을 끌 수 있는 최소 여백을 조정합니다.
+// @version         0.2.4
 // @include         msedge.exe
 // @architecture    x86-64
 // @compilerOptions -lbcrypt -lshell32
@@ -13,8 +13,8 @@
 
 // ==WindhawkModReadme==
 /*
-For the verified x64 Edge 158.0.4370.45 image only. Restart the browser
-after changing settings. Choose 72 DIP to restore the native tab width.
+For the verified x64 Edge 158.0.4370.45 image. Restart Edge after saving.
+Choose 72 DIP for native pinned tabs and 0 for the native drag area.
 */
 // ==/WindhawkModReadme==
 
@@ -67,6 +67,11 @@ after changing settings. Choose 72 DIP to restore the native tab width.
   - "70": "70 DIP"
   - "71": "71 DIP"
   - "72": "72 DIP"
+- minimumDragAreaWidth: 0
+  $name: Minimum drag area width (DIP)
+  $name:ko-KR: 최소 드래그 영역 너비 (DIP)
+  $description: Reserve up to 100 DIP beside the horizontal tabs. Set to 0 for the native width. Restart Edge after saving.
+  $description:ko-KR: 가로 탭 옆에 최대 100 DIP의 드래그 공간을 확보합니다. 0은 기본 너비입니다. 저장 후 Edge를 재시작하세요.
 */
 // ==/WindhawkModSettings==
 
@@ -89,6 +94,13 @@ const void* tabVtable;
 constexpr int kMinimumWidth = 32;
 constexpr int kOriginalWidth = 72;
 int requestedWidth;
+int minimumDragAreaWidth;
+struct HandleSize {
+    int width, height;
+};
+using GetHandleSize = HandleSize* (*)(const void*, HandleSize*, const void*);
+GetHandleSize originalHandleSize;
+const void* grabHandleVtable;
 HANDLE stopEvent;
 HANDLE setupThread;
 
@@ -158,6 +170,15 @@ TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     return sizes;
 }
 
+HandleSize* ReadHandleSize(const void* handle, HandleSize* buffer, const void* available) {
+    HandleSize* size = originalHandleSize(handle, buffer, available);
+    if (size == buffer && Field<const void*>(handle, 0) == grabHandleVtable &&
+        size->height == 0 && size->width < minimumDragAreaWidth) {
+        size->width = minimumDragAreaWidth;
+    }
+    return size;
+}
+
 bool Install(HMODULE module) {
     const auto* base = reinterpret_cast<const Byte*>(module);
     auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
@@ -168,6 +189,23 @@ bool Install(HMODULE module) {
         nt->FileHeader.TimeDateStamp != 0x6b06b3a2 ||
         nt->OptionalHeader.SizeOfImage != 0x17160000 || !VerifiedFile(module))
         return false;
+
+    if (minimumDragAreaWidth > 0) {
+        // The verified image's FrameGrabHandle table has a dedicated preferred-size
+        // method. Check the live table entry and complete method before installing.
+        constexpr Byte handleSizeHash[] = {
+            0xcb, 0x7d, 0xad, 0x68, 0xc5, 0xff, 0xa2, 0xe4, 0xea, 0xa1, 0x24, 0x59, 0xb8, 0xb6, 0x6b, 0xfd,
+            0x06, 0x36, 0xf9, 0x65, 0x36, 0xb6, 0x58, 0x05, 0x0f, 0xdd, 0x9c, 0x3e, 0x9b, 0xed, 0xed, 0xef
+        };
+        grabHandleVtable = base + 0x125ebfc8;
+        const Byte* getter = Field<const Byte*>(grabHandleVtable, 0x2b0);
+        if (getter != base + 0x3148970 || !MatchesHash(getter, 39, handleSizeHash) ||
+            !Wh_SetFunctionHook(const_cast<Byte*>(getter), reinterpret_cast<void*>(ReadHandleSize),
+                                reinterpret_cast<void**>(&originalHandleSize))) {
+            return false;
+        }
+    }
+    if (requestedWidth == kOriginalWidth) return true;
 
     const auto dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
     const auto* entries = reinterpret_cast<const RUNTIME_FUNCTION*>(base + dir.VirtualAddress);
@@ -243,7 +281,9 @@ BOOL Wh_ModInit() {
     LocalFree(args);
     if (!browser) return FALSE;
     requestedWidth = ReadPinnedWidth();
-    if (requestedWidth == kOriginalWidth) return TRUE;
+    minimumDragAreaWidth = Wh_GetIntSetting(L"minimumDragAreaWidth");
+    if (minimumDragAreaWidth < 0 || minimumDragAreaWidth > 100) minimumDragAreaWidth = 0;
+    if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == 0) return TRUE;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
     if (module) return Install(module);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);

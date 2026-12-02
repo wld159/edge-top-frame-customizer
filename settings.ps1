@@ -31,7 +31,7 @@ function Set-SavedWidth([int]$width) {
     $mod = $registry.OpenSubKey($modPath, $true)
     if (!$mod) { throw (Get-Text 'The Windhawk mod could not be found.' 'Windhawk Mod를 찾을 수 없습니다.') }
     try {
-        if ($mod.GetValue('Version') -ne '0.2.3') { throw (Get-Text 'This settings window requires mod version 0.2.3.' '이 설정 창은 Mod 0.2.3용입니다.') }
+        if ($mod.GetValue('Version') -notin @('0.2.3', '0.2.4')) { throw (Get-Text 'This settings window supports mod versions 0.2.3 and 0.2.4.' '이 설정 창은 Mod 0.2.3 및 0.2.4용입니다.') }
         $settings = $mod.OpenSubKey('Settings', $true)
         if (!$settings) { throw (Get-Text 'The Windhawk settings could not be found.' 'Windhawk 설정을 찾을 수 없습니다.') }
         try { $settings.SetValue('pinnedTabWidth', [string]$width, 'String') }

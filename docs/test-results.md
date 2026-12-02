@@ -1,5 +1,24 @@
 ﻿# 빌드 및 시험 결과
 
+## 0.2.4 minimum drag area width
+
+On December 2, 2026, Windhawk 1.7.3 loaded the test DLL in a normally launched copy of Edge 158.0.4370.45 x64. Each run opened 28 local tabs in a fresh profile at 200% scaling. The same restored window was resized from 825 to 690 DIP. The [acceptance test](../tests/Measure-EdgeDragArea.ps1) measured the contiguous caption hit target and dragged the window from its far end. All six drags preserved the window size.
+
+| Trial | Window width | Tabs exposed by UI Automation | Grab handle / caption target | Drag offset | Window movement (px) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before registration | 825 DIP | 28 | 42 / 42 DIP | 41 DIP | +56, +28 |
+| Before registration | 690 DIP | 28 | 42 / 42 DIP | 41 DIP | +56, +28 |
+| Minimum set to 100 DIP | 825 DIP | 28 | 100 / 100 DIP | 99 DIP | +48, +24 |
+| Minimum set to 100 DIP | 690 DIP | 24 | 100 / 100 DIP | 99 DIP | +48, +24 |
+| After removal and restart | 825 DIP | 28 | 42 / 42 DIP | 41 DIP | +48, +24 |
+| After removal and restart | 690 DIP | 28 | 42 / 42 DIP | 41 DIP | +56, +28 |
+
+The first tab narrowed from 37 to 35 DIP at 825 DIP. At 690 DIP it was 32 DIP wide in all three runs. The configured window exposed 24 tabs to UI Automation after narrowing from 825 DIP with 28 tabs. The acceptance test observed the remaining caption space and the window rectangle directly.
+
+The PDB-free mod raises the preferred width of the horizontal `FrameGrabHandle` during layout. It checks the Edge image hash, the handle's virtual method table entry and the complete preferred-size method. Chromium's horizontal strip also gives this child a preferred size and reserves that space during layout. [Chromium grab handle](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#103)
+
+The trial registration targeted only the copied executable and used the native pinned-tab setting of 72 DIP. The installed 0.2.3 mod was present in all three runs. The trial DLL appeared only in the configured run and was removed with its registration, test profiles and browser copy. These measurements cover a restored window at 200% scaling.
+
 ## 0.2.3 width-only settings
 
 The Windhawk 1.7.3 settings parser found one setting, `pinnedTabWidth`, with 41 choices and a default of 72 DIP. The x64 build completed without compiler or linker warnings. The installed DLL was 71,168 bytes with SHA-256 `1F40C26FD8CB8C54B867FBEED4BE79C4183E5942AAF3662FA2CE6C3FC13BF449`.
@@ -109,7 +128,7 @@ $flags = @(
     '-std=c++23', '-O2', '-Wall', '-shared', '-DUNICODE', '-D_UNICODE',
     '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00', '-D_WIN32_IE=0x0A00',
     '-DNTDDI_VERSION=0x0A000008', '-D__USE_MINGW_ANSI_STDIO=0', '-DWH_MOD',
-    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.3"',
+    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.4"',
     $engineLib, '-x', 'c++', $source, '-include', 'windhawk_api.h',
     '-target', 'x86_64-w64-mingw32', '-lbcrypt', '-lshell32', '-Wl,--export-all-symbols', '-o', $output
 )

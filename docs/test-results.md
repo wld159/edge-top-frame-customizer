@@ -195,3 +195,9 @@ The [drag area acceptance test](../tests/Measure-EdgeDragArea.ps1) measures the 
 The window retained its size during each drag. The normal launch passed the 42-DIP test and failed the 100-DIP test at both widths. The 100-DIP results came from editing the strip's layout margin in the native UI inspector. The normal-launch test rejects debugging flags. A Windhawk setting for the wider area remains unverified.
 
 The [Chromium 158 horizontal strip source](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#103) gives the grab handle a preferred size of 42 × 0 DIP. Both Edge runs reported a 42-DIP handle. Its accessible width alone would have missed the extra 58 DIP of usable caption space.
+
+### Why the normal launch stayed at 42 DIP
+
+The installed 0.2.3 mod changes the pinned-width field returned for an individual tab. It has no setting or call that writes the parent strip's trailing layout margin. The extra 58 DIP in the diagnostic run came from setting the parent layout's `InteriorMargin` in that test window. Opening a new window in a normal browser process did not apply that edit.
+
+In the normal process, the tab strip and grab handle reported no separate native window handles through UI Automation. The accessible controls exposed no resize pattern. Those interfaces permitted measurement and hit testing, but did not provide a way to set the parent margin. The available build information did not identify a verified normal-launch setter. The checklist item stays open until the mod applies the margin on startup and passes the same resize and pointer-drag test.

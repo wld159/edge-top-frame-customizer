@@ -14,5 +14,5 @@
 
 ## Window frame
 
-- [ ] **Minimum drag area width** — Reserve a minimum width of draggable space between the tab strip and the window controls. Fill the strip with tabs, measure the remaining gap, and verify that dragging from it moves the window.
+- [ ] **Minimum drag area width** — Reserve a minimum width of draggable space between the tab strip and the window controls. Fill the strip with tabs, measure the remaining gap, and verify that dragging from it moves the window. [Normal-launch test and failure cause](docs/test-results.md#why-the-normal-launch-stayed-at-42-dip)
 - [ ] **Window control button width** — Apply the selected width to each of the minimize, maximize/restore, and close buttons. Verify each button’s click boundaries and check that hovering over maximize still opens Windows 11 Snap Layouts when enabled. [Microsoft Snap Layouts guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu)

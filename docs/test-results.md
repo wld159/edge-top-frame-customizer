@@ -17,8 +17,6 @@ All six drags moved the window and preserved its size. Before the integration fi
 
 The Korean-language fixture repeated the 10-DIP On and Off cases with the same dimensions and displacement. On a separate start with the disposable profile set to Off and Windhawk preset to On, the tab row measured 47 DIP. Edge saved the value 1 on shutdown. Starting the same profile with Windhawk preset to Off produced a 41-DIP row and saved 2. With **Use Edge's setting** selected, a profile seeded with On kept both its 47-DIP row and its native value of 1.
 
-To repeat a row with the restored fixture in the foreground, set the drag width and restart Edge, save the Touch mode in Windhawk, then run the test with both selections. For example, use `./tests/Measure-EdgeDragArea.ps1 -BrowserProcessId $fixture.Id -MinimumWidthDip 10 -TouchMode On`. The optional mode check verifies exact dimensions for this crowded horizontal layout.
-
 ## 0.2.5 drag width and restore
 
 On December 2, 2026, Windhawk 1.7.3 loaded 0.2.5 in an isolated copy of Edge 158.0.4370.45 x64 at 100% scaling. For each setting, a fresh profile opened 28 tabs. The [pointer test](../tests/Measure-EdgeDragArea.ps1) measured the continuous caption hit target and moved the restored window, first at 825 DIP and then at 690 DIP.

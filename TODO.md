@@ -3,7 +3,7 @@
 ## Horizontal tabs
 
 - [x] **Pinned tab width** — Set the width of each horizontal, non-split pinned tab from 32 to 72 DIP in 1-DIP steps. The default is 72 DIP. [Verified measurements](docs/test-results.md#023-width-only-settings)
-- [ ] **Workspaces button max width** — Cap the width of the button when a workspace has a long name. Truncate the label with an ellipsis at the cap. Compare the first tab’s position with short, long, and icon-only button states to verify that only the long label is constrained.
+- [ ] **Show only the Workspaces icon (ON/OFF)** — ON hides the workspace name and frees its space for tabs. OFF restores Edge’s native label and spacing. [Checks for short names, long names, and the native icon-only state](docs/workspaces-button-max-width.md#icon-only-toggle-acceptance-checks)
 - [ ] **New tab button width** — Adjust the width occupied by the `+` button after the last tab. Keep the glyph at its native size. Verify the clickable left and right edges and the position of the next element.
 - [ ] **Tab strip height** — Adjust the height of the horizontal tab row above the address bar. Verify the row height and the vertical centering of tab icons and close buttons.
 

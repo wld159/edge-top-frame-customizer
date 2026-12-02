@@ -1,0 +1,54 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="880" height="338" viewBox="0 0 880 338" role="img" aria-labelledby="title desc">
+  <title id="title">Effect of Diagnostic only with pinned tab width set to 40 DIP</title>
+  <desc id="desc">Measured layout schematic. With diagnostics on, pinned tabs A, B and C use 72 DIP each and the regular tab starts at 204 DIP. With diagnostics off, they use 40 DIP and the regular tab starts at 108 DIP. The regular tab is 256 DIP wide in both rows.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; }
+    .mode { fill: #142e3a; font-size: 18px; font-weight: 650; }
+    .dim { fill: #185740; font-size: 15px; font-weight: 600; }
+    .pin { fill: #153e31; font-size: 16px; font-weight: 700; }
+    .regular { fill: white; font-size: 16px; }
+    .coord { fill: #344756; font-size: 15px; }
+    .bracket { fill: none; stroke: #247254; stroke-width: 2; }
+    .marker { stroke: #344756; stroke-width: 2; }
+  </style>
+  <rect width="880" height="338" rx="12" fill="#f8fafb"/>
+  <g transform="translate(0 8)">
+    <text x="30" y="20" class="mode">Diagnostic only on</text>
+    <g transform="translate(0 12)">
+      <path d="M106.25 46v-7h126v7" class="bracket"/>
+      <text x="169.25" y="34" class="dim" text-anchor="middle">72 DIP</text>
+      <rect x="38" y="49" width="806" height="45" rx="7" fill="#e8edf1"/>
+      <rect x="106.25" y="51" width="126" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
+      <rect x="202.5" y="51" width="126" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
+      <rect x="298.75" y="51" width="126" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
+      <rect x="395" y="51" width="448" height="40" rx="7" fill="#344756"/>
+      <text x="154.375" y="77" class="pin" text-anchor="middle">A</text>
+      <text x="250.625" y="77" class="pin" text-anchor="middle">B</text>
+      <text x="346.875" y="77" class="pin" text-anchor="middle">C</text>
+      <text x="415" y="77" class="regular">First regular tab · 256 DIP</text>
+      <path d="M395 91v13" class="marker"/>
+      <text x="403" y="108" class="coord">x = 204 DIP</text>
+    </g>
+  </g>
+  <path d="M30 151H849" stroke="#cbd4db"/>
+  <g transform="translate(0 163)">
+    <text x="30" y="20" class="mode">Diagnostic only off</text>
+    <g transform="translate(0 12)">
+      <path d="M106.25 46v-7h70v7" class="bracket"/>
+      <text x="141.25" y="34" class="dim" text-anchor="middle">40 DIP</text>
+      <rect x="38" y="49" width="806" height="45" rx="7" fill="#e8edf1"/>
+      <rect x="106.25" y="51" width="70" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
+      <rect x="146.5" y="51" width="70" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
+      <rect x="186.75" y="51" width="70" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
+      <rect x="227" y="51" width="448" height="40" rx="7" fill="#344756"/>
+      <text x="126.375" y="77" class="pin" text-anchor="middle">A</text>
+      <text x="166.625" y="77" class="pin" text-anchor="middle">B</text>
+      <text x="206.875" y="77" class="pin" text-anchor="middle">C</text>
+      <text x="247" y="77" class="regular">First regular tab · 256 DIP</text>
+      <path d="M227 91v13" class="marker"/>
+      <text x="235" y="108" class="coord">x = 108 DIP</text>
+    </g>
+  </g>
+  <path d="M395 297v6H227m0 0l6-4m-6 4l6 4" fill="none" stroke="#344756" stroke-width="1.6"/>
+  <text x="311" y="326" class="coord" text-anchor="middle">96 DIP left</text>
+</svg>

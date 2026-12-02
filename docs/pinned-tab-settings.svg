@@ -1,54 +1,77 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" width="880" height="338" viewBox="0 0 880 338" role="img" aria-labelledby="title desc">
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="880" height="428" viewBox="0 0 880 428" role="img" aria-labelledby="title desc">
   <title id="title">Pinned tabs at the native 72 DIP width and at 40 DIP</title>
-  <desc id="desc">Measured layout schematic. At the native width of 72 DIP, pinned tabs A, B and C put the first regular tab at 204 DIP. At 40 DIP, the regular tab starts at 108 DIP. The regular tab is 256 DIP wide in both rows.</desc>
+  <desc id="desc">The gold segment spans the 39 DIP from the window’s left edge to tab A. The upper bracket shows its full width, with its 17 DIP overlap hatched. In the strip below, each pinned segment runs from one tab start to the next. The first regular tab starts at 39 + 3 × (72-17) = 204 DIP at native width, and at 39 + 3 × (40-17) = 108 DIP at compact width.</desc>
+  <defs>
+    <pattern id="overlap" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#d3eee6"/>
+      <path d="M-1 1l2-2M0 6l6-6m-1 7l2-2" fill="none" stroke="#47856d" stroke-width="1.4"/>
+    </pattern>
+  </defs>
   <style>
-    text { font-family: "Segoe UI", Arial, sans-serif; }
-    .mode { fill: #142e3a; font-size: 18px; font-weight: 650; }
-    .dim { fill: #185740; font-size: 15px; font-weight: 600; }
-    .pin { fill: #153e31; font-size: 16px; font-weight: 700; }
-    .regular { fill: white; font-size: 16px; }
-    .coord { fill: #344756; font-size: 15px; }
+    text { font: 16px "Segoe UI"; }
+    .mode { fill: #142e3a; }
+    .dim { fill: #185740; }
+    .pin { fill: #153e31; }
+    .regular { fill: white; }
+    .coord { fill: #344756; }
+    .offset { fill: #e9bd6e; }
+    .formula { font-weight: bold; }
     .bracket { fill: none; stroke: #247254; stroke-width: 2; }
-    .marker { stroke: #344756; stroke-width: 2; }
+    .marker { fill: none; stroke: #344756; stroke-width: 1.5; }
   </style>
-  <rect width="880" height="338" rx="12" fill="#f8fafb"/>
-  <g transform="translate(0 8)">
-    <text x="30" y="20" class="mode">Native width</text>
-    <g transform="translate(0 12)">
-      <path d="M106.25 46v-7h126v7" class="bracket"/>
-      <text x="169.25" y="34" class="dim" text-anchor="middle">72 DIP</text>
-      <rect x="38" y="49" width="806" height="45" rx="7" fill="#e8edf1"/>
-      <rect x="106.25" y="51" width="126" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
-      <rect x="202.5" y="51" width="126" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
-      <rect x="298.75" y="51" width="126" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
-      <rect x="395" y="51" width="448" height="40" rx="7" fill="#344756"/>
-      <text x="154.375" y="77" class="pin" text-anchor="middle">A</text>
-      <text x="250.625" y="77" class="pin" text-anchor="middle">B</text>
-      <text x="346.875" y="77" class="pin" text-anchor="middle">C</text>
-      <text x="415" y="77" class="regular">First regular tab · 256 DIP</text>
-      <path d="M395 91v13" class="marker"/>
-      <text x="403" y="108" class="coord">x = 204 DIP</text>
-    </g>
+  <rect width="880" height="428" rx="12" fill="#f8fafb"/>
+  <rect x="38" y="16" width="22" height="12" class="offset"/>
+  <text x="68" y="28" class="coord">39 DIP from the window’s left edge to tab A</text>
+  <rect x="412" y="16" width="22" height="12" fill="url(#overlap)"/>
+  <text x="442" y="28" class="coord">17 DIP overlap with the next tab</text>
+  <g transform="translate(0 40)">
+    <text x="38" y="19" class="mode">Native width</text>
+    <path d="M106.25 50v-5h126v5" class="bracket"/>
+    <text x="169.25" y="40" class="dim" text-anchor="middle">Tab A · 72 DIP</text>
+    <rect x="106.25" y="53" width="126" height="11" fill="#b2dfce"/>
+    <rect x="202.5" y="53" width="29.75" height="11" fill="url(#overlap)"/>
+    <path d="M106.25 64v6M202.5 64v6" class="bracket"/>
+    <rect x="38" y="70" width="806" height="34" rx="4" fill="#e8edf1"/>
+    <rect x="38" y="70" width="68.25" height="34" class="offset"/>
+    <rect x="106.25" y="70" width="288.75" height="34" fill="#d3eee6"/>
+    <path d="M106.25 70v34M202.5 70v34M298.75 70v34" fill="none" stroke="#2a705b"/>
+    <rect x="395" y="70" width="448" height="34" fill="#344756"/>
+    <text x="154.375" y="93" class="pin" text-anchor="middle">A</text>
+    <text x="250.625" y="93" class="pin" text-anchor="middle">B</text>
+    <text x="346.875" y="93" class="pin" text-anchor="middle">C</text>
+    <text x="407" y="93" class="regular">First regular tab · 256 DIP</text>
+    <path d="M38 104v6M106.25 104v6M202.5 104v6M298.75 104v6M395 104v6" class="marker"/>
+    <text x="38" y="127" class="coord" text-anchor="middle">0</text>
+    <text x="106.25" y="127" class="coord" text-anchor="middle">39</text>
+    <text x="202.5" y="127" class="coord" text-anchor="middle">94</text>
+    <text x="298.75" y="127" class="coord" text-anchor="middle">149</text>
+    <text x="399" y="127" class="coord">x = 204 DIP</text>
+    <text x="38" y="157" class="coord formula">39 + 3 × (72-17) = 204 DIP</text>
   </g>
-  <path d="M30 151H849" stroke="#cbd4db"/>
-  <g transform="translate(0 163)">
-    <text x="30" y="20" class="mode">Compact width</text>
-    <g transform="translate(0 12)">
-      <path d="M106.25 46v-7h70v7" class="bracket"/>
-      <text x="141.25" y="34" class="dim" text-anchor="middle">40 DIP</text>
-      <rect x="38" y="49" width="806" height="45" rx="7" fill="#e8edf1"/>
-      <rect x="106.25" y="51" width="70" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
-      <rect x="146.5" y="51" width="70" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
-      <rect x="186.75" y="51" width="70" height="40" rx="7" fill="#d3eee6" stroke="#2a705b" stroke-width="1.6"/>
-      <rect x="227" y="51" width="448" height="40" rx="7" fill="#344756"/>
-      <text x="126.375" y="77" class="pin" text-anchor="middle">A</text>
-      <text x="166.625" y="77" class="pin" text-anchor="middle">B</text>
-      <text x="206.875" y="77" class="pin" text-anchor="middle">C</text>
-      <text x="247" y="77" class="regular">First regular tab · 256 DIP</text>
-      <path d="M227 91v13" class="marker"/>
-      <text x="235" y="108" class="coord">x = 108 DIP</text>
-    </g>
+  <path d="M30 215H849" stroke="#cbd4db"/>
+  <g transform="translate(0 222)">
+    <text x="38" y="19" class="mode">Compact width</text>
+    <path d="M106.25 50v-5h70v5" class="bracket"/>
+    <text x="141.25" y="40" class="dim" text-anchor="middle">Tab A · 40 DIP</text>
+    <rect x="106.25" y="53" width="70" height="11" fill="#b2dfce"/>
+    <rect x="146.5" y="53" width="29.75" height="11" fill="url(#overlap)"/>
+    <path d="M106.25 64v6M146.5 64v6" class="bracket"/>
+    <rect x="38" y="70" width="806" height="34" rx="4" fill="#e8edf1"/>
+    <rect x="38" y="70" width="68.25" height="34" class="offset"/>
+    <rect x="106.25" y="70" width="120.75" height="34" fill="#d3eee6"/>
+    <path d="M106.25 70v34M146.5 70v34M186.75 70v34" fill="none" stroke="#2a705b"/>
+    <rect x="227" y="70" width="448" height="34" fill="#344756"/>
+    <text x="126.375" y="93" class="pin" text-anchor="middle">A</text>
+    <text x="166.625" y="93" class="pin" text-anchor="middle">B</text>
+    <text x="206.875" y="93" class="pin" text-anchor="middle">C</text>
+    <text x="239" y="93" class="regular">First regular tab · 256 DIP</text>
+    <path d="M38 104v6M106.25 104v6M146.5 104v6M186.75 104v6M227 104v6" class="marker"/>
+    <text x="38" y="127" class="coord" text-anchor="middle">0</text>
+    <text x="106.25" y="127" class="coord" text-anchor="middle">39</text>
+    <text x="146.5" y="127" class="coord" text-anchor="middle">62</text>
+    <text x="186.75" y="127" class="coord" text-anchor="middle">85</text>
+    <text x="231" y="127" class="coord">x = 108 DIP</text>
+    <text x="38" y="157" class="coord formula">39 + 3 × (40-17) = 108 DIP</text>
   </g>
-  <path d="M395 297v6H227m0 0l6-4m-6 4l6 4" fill="none" stroke="#344756" stroke-width="1.6"/>
-  <text x="311" y="326" class="coord" text-anchor="middle">96 DIP left</text>
+  <text x="38" y="412" class="mode">First regular tab moves 204 − 108 = 96 DIP left</text>
 </svg>

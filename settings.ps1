@@ -44,8 +44,8 @@ function Set-SavedWidth([int]$width, [switch]$DragArea) {
     if (!$mod) { throw (Get-Text 'The Windhawk mod could not be found.' 'Windhawk Mod를 찾을 수 없습니다.') }
     try {
         $version = $mod.GetValue('Version')
-        if ($DragArea -and $version -ne '0.2.5') { throw (Get-Text 'Drag area settings require mod version 0.2.5.' '드래그 영역 설정에는 Mod 0.2.5가 필요합니다.') }
-        if ($version -notin @('0.2.3', '0.2.4', '0.2.5')) { throw (Get-Text 'Unsupported mod version.' '지원하지 않는 Mod 버전입니다.') }
+        if ($DragArea -and $version -notin @('0.2.5', '0.2.6')) { throw (Get-Text 'Drag area settings require mod version 0.2.5 or 0.2.6.' '드래그 영역 설정에는 Mod 0.2.5 또는 0.2.6이 필요합니다.') }
+        if ($version -notin @('0.2.3', '0.2.4', '0.2.5', '0.2.6')) { throw (Get-Text 'Unsupported mod version.' '지원하지 않는 Mod 버전입니다.') }
         $settings = $mod.OpenSubKey('Settings', $true)
         if (!$settings) { throw (Get-Text 'The Windhawk settings could not be found.' 'Windhawk 설정을 찾을 수 없습니다.') }
         $name = if ($DragArea) { 'minimumDragAreaWidth' } else { 'pinnedTabWidth' }
@@ -108,7 +108,7 @@ $form.AcceptButton = $save
 $mod = $registry.OpenSubKey($modPath)
 $hasDragArea = $false
 if ($mod) {
-    try { $hasDragArea = $mod.GetValue('Version') -eq '0.2.5' }
+    try { $hasDragArea = $mod.GetValue('Version') -in @('0.2.5', '0.2.6') }
     finally { $mod.Dispose() }
 }
 if ($hasDragArea) {

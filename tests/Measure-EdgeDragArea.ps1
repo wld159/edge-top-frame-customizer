@@ -7,6 +7,8 @@ Open at least 20 tabs with the page title "Drag-area layout fixture".
 The test moves the mouse to the far side of the requested space, drags the
 window down and right, and releases the mouse. Repeat after resizing the window.
 Use the same DPI and tab fixture for the native and configured runs.
+Pass -TouchMode On or Off to verify the exact crowded-strip grip width and
+the tab row and address toolbar heights for that mode on Edge 158.0.4370.45.
 .EXAMPLE
 $fixtureProfile = Join-Path $env:TEMP ("edge-drag-test-" + [guid]::NewGuid().ToString("N"))
 $null = New-Item -ItemType Directory -Path $fixtureProfile
@@ -21,7 +23,8 @@ $fixture = Start-Process $exe -PassThru -ArgumentList (@("--user-data-dir=`"$fix
 #>
 param(
     [Parameter(Mandatory)][int]$BrowserProcessId,
-    [Parameter(Mandatory)][ValidateRange(1, 512)][int]$MinimumWidthDip
+    [Parameter(Mandatory)][ValidateRange(1, 512)][int]$MinimumWidthDip,
+    [ValidateSet('Off', 'On')][string]$TouchMode
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,6 +105,20 @@ try {
     while ($start -gt $rect.Left -and (Read-HitTest ($start - 1) $row) -eq 2) { $start-- }
     while ($end -lt $rect.Right -and (Read-HitTest $end $row) -eq 2) { $end++ }
     $captionDip = ($end - $start) / $scale
+    if ($TouchMode) {
+        $expectedGrip = if ($TouchMode -eq 'On' -and $MinimumWidthDip -eq 42) { 44 } else { $MinimumWidthDip }
+        $expectedRow = if ($TouchMode -eq 'On') { 47 } else { 41 }
+        $expectedToolbar = if ($TouchMode -eq 'On') { 52 } else { 40 }
+        $toolbarType = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ToolBar)
+        $toolbar = $root.FindFirst($descendants, $toolbarType)
+        if (!$toolbar) { throw 'The address toolbar is missing.' }
+        $rowDip = $fixtureTabs[0].Current.BoundingRectangle.Height / $scale
+        $toolbarDip = $toolbar.Current.BoundingRectangle.Height / $scale
+        if ($bounds.Width / $scale -ne $expectedGrip -or $captionDip -ne $expectedGrip -or
+            $rowDip -ne $expectedRow -or $toolbarDip -ne $expectedToolbar) {
+            throw "Touch $TouchMode with $MinimumWidthDip DIP selected: handle $($bounds.Width / $scale), caption $captionDip, tab row $rowDip, toolbar $toolbarDip DIP."
+        }
+    }
     # Exercise the far end of the requested region, including any new space.
     $dragX = [int][Math]::Min($end - 2, $start + [Math]::Ceiling($MinimumWidthDip * $scale) - 2)
     $dragX = [Math]::Max($start, $dragX)
@@ -140,16 +157,20 @@ try {
     $dy = $moved.Top - $rect.Top
     $sizePreserved = ($moved.Right - $moved.Left) -eq ($rect.Right - $rect.Left) -and
         ($moved.Bottom - $moved.Top) -eq ($rect.Bottom - $rect.Top)
-    [pscustomobject]@{
+    $result = [pscustomobject]@{
         FixtureTabs = $fixtureTabs.Count; FirstTabWidthDip = $tabWidthDip
         WindowWidthDip = ($rect.Right - $rect.Left) / $scale
         HandleDip = $bounds.Width / $scale; CaptionDip = $captionDip
         DragOffsetDip = ($dragX - $start) / $scale; ExpectedMinimumDip = $MinimumWidthDip; MoveXpx = $dx; MoveYpx = $dy
         SizePreserved = $sizePreserved
     }
+    if ($TouchMode) {
+        $result | Add-Member -NotePropertyMembers @{TouchMode = $TouchMode; TabRowDip = $rowDip; AddressToolbarDip = $toolbarDip}
+    }
+    $result
     # Windows consumes the first few pixels crossing the system drag threshold.
     if ($dx -lt 32 -or $dx -gt 64 -or $dy -lt 16 -or $dy -gt 32 -or !$sizePreserved) {
-        throw 'The pointer drag did not translate the restored window in both axes.'
+        throw "Unexpected window drag: movement ($dx, $dy) px, size preserved $sizePreserved."
     }
     if ($captionDip -lt $MinimumWidthDip) { throw "Draggable width $captionDip DIP is below $MinimumWidthDip DIP." }
 } finally {

@@ -3,17 +3,19 @@
 // @id              edge-top-frame-customizer
 // @name            Edge Top Frame Customizer
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
-// @description     Adjust pinned tab width and reserve space for dragging the horizontal tab strip on the verified Edge 158 x64 build.
-// @description:ko-KR 검증된 Edge 158 x64에서 가로 고정 탭 너비와 창을 끌 수 있는 최소 여백을 조정합니다.
-// @version         0.2.5
+// @description     Adjust pinned tab width, minimum drag area width and Touch mode in the horizontal tab strip on the verified Edge 158 x64 build.
+// @description:ko-KR 검증된 Edge 158 x64에서 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
+// @version         0.2.6
 // @include         msedge.exe
 // @architecture    x86-64
-// @compilerOptions -lbcrypt -lshell32
+// @compilerOptions -lbcrypt -lshell32 -lcomctl32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-For the verified x64 Edge 158.0.4370.45 image. Restart Edge after saving.
+On the verified x64 Edge 158.0.4370.45 build, Touch mode changes the tab row
+and toolbar together through Edge's native browser preference.
+Restart Edge after changing pinned tab width or minimum drag area width.
 Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
 */
 // ==/WindhawkModReadme==
@@ -70,8 +72,8 @@ Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
 - minimumDragAreaWidth: "42"
   $name: Minimum drag area width (DIP)
   $name:ko-KR: 최소 드래그 영역 너비 (DIP)
-  $description: "Default: 42 DIP. Choose 10–100 DIP, then restart Edge."
-  $description:ko-KR: "기본값: 42 DIP. 10~100 DIP 중 선택한 뒤 Edge를 재시작하세요."
+  $description: "Choose 10–100 DIP and restart Edge. The default (42) restores the native grip: 42 DIP with Touch mode off, 44 DIP with it on."
+  $description:ko-KR: "10~100 DIP 중 선택한 뒤 Edge를 다시 시작하세요. 기본값(42)은 Edge 기본 너비를 복원합니다. 터치 모드를 끄면 42 DIP, 켜면 44 DIP입니다."
   $options:
   - "10": "10 DIP"
   - "11": "11 DIP"
@@ -164,6 +166,19 @@ Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
   - "98": "98 DIP"
   - "99": "99 DIP"
   - "100": "100 DIP"
+- touchMode: "edge"
+  $name: Edge Touch mode
+  $name:ko-KR: Edge 터치 모드
+  $description: Save On or Off to update Edge immediately. Each choice shows the measured tab row and address toolbar heights.
+  $description:ko-KR: 켜기 또는 끄기를 저장하면 Edge에 바로 적용됩니다. 각 항목에 실측한 탭 행과 주소 도구 모음 높이가 표시됩니다.
+  $options:
+  - edge: "Use Edge's setting"
+  - "on": "On (tab row 47 DIP, toolbar 52 DIP)"
+  - "off": "Off (tab row 41 DIP, toolbar 40 DIP)"
+  $options:ko-KR:
+  - edge: "Edge 설정 따르기"
+  - "on": "켜기 (탭 행 47 DIP, 도구 모음 52 DIP)"
+  - "off": "끄기 (탭 행 41 DIP, 도구 모음 40 DIP)"
 */
 // ==/WindhawkModSettings==
 
@@ -173,7 +188,22 @@ Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
 #include <cstdint>
 #include <cstring>
 
+#include <windhawk_utils.h>
+
 namespace {
+enum class TouchMode { Follow = 0, On = 1, Off = 2 };
+TouchMode touchMode;
+HANDLE touchStop, touchThread;
+
+TouchMode ReadTouchMode() {
+    PCWSTR saved = Wh_GetStringSetting(L"touchMode");
+    TouchMode mode = TouchMode::Follow;
+    if (saved && wcscmp(saved, L"on") == 0) mode = TouchMode::On;
+    if (saved && wcscmp(saved, L"off") == 0) mode = TouchMode::Off;
+    if (saved) Wh_FreeStringSetting(saved);
+    return mode;
+}
+
 using Byte = unsigned char;
 struct TabSizes {
     int pinned, minimumActive, minimumInactive, standard;
@@ -187,6 +217,7 @@ constexpr int kMinimumWidth = 32;
 constexpr int kOriginalWidth = 72;
 int requestedWidth;
 constexpr int kDefaultDragAreaWidth = 42;
+constexpr int kNativeTouchDragAreaWidth = 44;
 int minimumDragAreaWidth;
 struct HandleSize {
     int width, height;
@@ -239,6 +270,108 @@ template<typename T> T Field(const void* object, size_t offset) {
     return result;
 }
 
+// Edge 158's own Touch mode settings handler obtains the browser's Local State
+// PrefService and calls SetInteger with a two-word string_view. The preference
+// observer uses GetInteger on the same key and relays the change to the layout.
+struct PreferenceName {
+    const char* data;
+    size_t size;
+};
+static_assert(sizeof(PreferenceName) == 16);
+
+struct TouchRequest {
+    Byte* image;
+    TouchMode mode;
+    UINT message;
+};
+
+LRESULT CALLBACK SetTouchPreference(HWND window, UINT message, WPARAM wParam,
+                                    LPARAM lParam, DWORD_PTR refData) {
+    const auto* request = reinterpret_cast<const TouchRequest*>(refData);
+    if (message != request->message || wParam != refData)
+        return DefSubclassProc(window, message, wParam, lParam);
+
+    const void* browser = Field<const void*>(request->image, 0x15a52f00);
+    if (!browser) return FALSE;
+    using GetLocalState = void* (*)(const void*);
+    auto localState = Field<GetLocalState>(Field<const void*>(browser, 0), 0x40);
+    void* prefs = localState(browser);
+    if (!prefs) return FALSE;
+
+    constexpr char key[] = "browser.touch_mode";
+    const PreferenceName name{key, sizeof(key) - 1};
+    using GetInteger = int (*)(const void*, const PreferenceName*);
+    using SetInteger = void (*)(void*, const PreferenceName*, int);
+    auto get = reinterpret_cast<GetInteger>(request->image + 0xfe4dfa);
+    auto set = reinterpret_cast<SetInteger>(request->image + 0x26364ba);
+    const int desired = static_cast<int>(request->mode);
+    if (get(prefs, &name) != desired) set(prefs, &name, desired);
+    return get(prefs, &name) == desired;
+}
+
+BOOL CALLBACK FindBrowserWindow(HWND window, LPARAM result) {
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    wchar_t name[64];
+    if (process != GetCurrentProcessId() || !IsWindowVisible(window) ||
+        !GetClassNameW(window, name, ARRAYSIZE(name)) || wcscmp(name, L"Chrome_WidgetWin_1") != 0 ||
+        !GetWindowTextLengthW(window)) return TRUE;
+    *reinterpret_cast<HWND*>(result) = window;
+    return FALSE;
+}
+
+DWORD WINAPI ApplyTouchModeThread(void*) {
+    HWND window = nullptr;
+    while (!window && WaitForSingleObject(touchStop, 250) == WAIT_TIMEOUT)
+        EnumWindows(FindBrowserWindow, reinterpret_cast<LPARAM>(&window));
+    if (!window) return 0;
+    HMODULE module = GetModuleHandleW(L"msedge.dll");
+    if (!module || !VerifiedFile(module)) return 0;
+    auto* image = reinterpret_cast<Byte*>(module);
+    // Hash the settings handler's Local State lookup, key construction and
+    // SetInteger call, plus the complete GetInteger and SetInteger functions.
+    constexpr Byte callHash[] = {0x3f, 0xb7, 0x56, 0xce, 0x74, 0xf9, 0xfc, 0xa8, 0x8b, 0xe6, 0x3a, 0xce, 0x96, 0xee, 0x4f, 0x5b, 0x79, 0x8b, 0x07, 0x52, 0x03, 0x77, 0xdb, 0x63, 0x94, 0x3c, 0x9a, 0x08, 0xdf, 0xca, 0xc4, 0x83};
+    constexpr Byte getHash[] = {0x9e, 0xea, 0x39, 0x73, 0x50, 0x38, 0x22, 0x94, 0x1f, 0xa5, 0x9c, 0xb1, 0xef, 0xb6, 0x9a, 0x1d, 0xee, 0x3d, 0x1a, 0x91, 0xb0, 0x0f, 0x45, 0xd6, 0xd4, 0x2d, 0xad, 0xf8, 0x47, 0x19, 0xe7, 0x0f};
+    constexpr Byte setHash[] = {0x58, 0x00, 0xc5, 0x29, 0x07, 0xd4, 0x0a, 0x8c, 0x0d, 0x4a, 0x92, 0x00, 0xaa, 0x0e, 0xe8, 0xb7, 0xa8, 0x8d, 0x4f, 0x5f, 0x39, 0xf8, 0xfd, 0x41, 0x11, 0xa6, 0x75, 0x5c, 0xb5, 0xd9, 0x85, 0x26};
+    if (!MatchesHash(image + 0x8256eb6, 62, callHash) ||
+        !MatchesHash(image + 0xfe4dfa, 71, getHash) ||
+        !MatchesHash(image + 0x26364ba, 98, setHash)) {
+        Wh_Log(L"Native Edge Touch mode preference unavailable.");
+        return 0;
+    }
+
+    // PrefService runs on the browser UI thread. The private message dispatches
+    // the setter there without navigating a tab or interacting with controls.
+    TouchRequest request{image, touchMode, RegisterWindowMessageW(L"EdgeTopFrameCustomizer.TouchMode")};
+    if (!request.message || WaitForSingleObject(touchStop, 0) != WAIT_TIMEOUT) return 0;
+    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(window, SetTouchPreference,
+                                                      reinterpret_cast<DWORD_PTR>(&request))) return 0;
+    const LRESULT applied = SendMessageW(window, request.message, reinterpret_cast<WPARAM>(&request), 0);
+    WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, SetTouchPreference);
+    if (!applied) Wh_Log(L"Edge Touch mode preference could not be confirmed.");
+    return 0;
+}
+
+void StartTouchWorker() {
+    if (touchMode == TouchMode::Follow) return;
+    touchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (touchStop) touchThread = CreateThread(nullptr, 0, ApplyTouchModeThread, nullptr, 0, nullptr);
+    if (!touchThread) Wh_Log(L"Edge Touch mode worker could not start.");
+}
+
+void StopTouchWorker() {
+    if (touchThread) {
+        SetEvent(touchStop);
+        WaitForSingleObject(touchThread, INFINITE);
+        CloseHandle(touchThread);
+        touchThread = nullptr;
+    }
+    if (touchStop) {
+        CloseHandle(touchStop);
+        touchStop = nullptr;
+    }
+}
+
 TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     TabSizes* sizes = originalSizes(tab, buffer);
     if (sizes != buffer || Field<const void*>(tab, 0) != tabVtable ||
@@ -266,7 +399,8 @@ TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
 HandleSize* ReadHandleSize(const void* handle, HandleSize* buffer, const void* available) {
     HandleSize* size = originalHandleSize(handle, buffer, available);
     if (size == buffer && Field<const void*>(handle, 0) == grabHandleVtable &&
-        size->height == 0 && (size->width == kDefaultDragAreaWidth || size->width < minimumDragAreaWidth)) {
+        size->height == 0 && (size->width == kDefaultDragAreaWidth ||
+                              size->width == kNativeTouchDragAreaWidth || size->width < minimumDragAreaWidth)) {
         size->width = minimumDragAreaWidth;
     }
     return size;
@@ -378,6 +512,7 @@ BOOL Wh_ModInit() {
     }
     LocalFree(args);
     if (!browser) return FALSE;
+    touchMode = ReadTouchMode();
     requestedWidth = ReadWidth(L"pinnedTabWidth", kMinimumWidth, kOriginalWidth, kOriginalWidth);
     minimumDragAreaWidth = ReadWidth(L"minimumDragAreaWidth", 10, 100, kDefaultDragAreaWidth);
     if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == kDefaultDragAreaWidth) return TRUE;
@@ -388,6 +523,7 @@ BOOL Wh_ModInit() {
 }
 
 void Wh_ModAfterInit() {
+    StartTouchWorker();
     if (stopEvent) {
         setupThread = CreateThread(nullptr, 0, WaitForEdge, nullptr, 0, nullptr);
         if (!setupThread) Wh_Log(L"Deferred initialization unavailable.");
@@ -395,11 +531,18 @@ void Wh_ModAfterInit() {
 }
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
+    TouchMode saved = ReadTouchMode();
+    if (saved != touchMode) {
+        StopTouchWorker();
+        touchMode = saved;
+        StartTouchWorker();
+    }
     *reload = FALSE;
-    return TRUE;  // A new browser process reads the saved settings.
+    return TRUE;
 }
 
 void Wh_ModBeforeUninit() {
+    StopTouchWorker();
     if (setupThread) {
         SetEvent(stopEvent);
         WaitForSingleObject(setupThread, INFINITE);

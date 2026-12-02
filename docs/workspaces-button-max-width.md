@@ -57,19 +57,19 @@ The native UI inspector was enabled for this experiment. It edited an already vi
 
 Each run used a disposable Edge 158.0.4370.45 x64 profile and an unpinned workspace with one horizontal tab. The ordinary launch exposed only the button in the Windows UI Automation raw tree. At first display and after a rename it had no child, no native window handle and no writable value pattern. It offered `ExpandCollapse` and `ScrollItem`. A second ordinary launch located the same button by its full accessible name and bounds in the workspace window's MSAA tree. Calling `IAccessible::put_accValue` with the emoji returned `E_FAIL` (`0x80004005`). The button remained 225 DIP wide and the first tab stayed at x = 269. [Windows button control patterns](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-supportbuttoncontroltype)
 
-In the inspector-enabled profile, the trial kept the workspace emoji and took up to the requested number of extended grapheme clusters from the beginning of the name. It added one space only when including part of the name. The table uses the actual label readback and Windows UI Automation bounds at 96 DPI after the workspace was renamed to `가é👩‍💻 회의`. The second character uses a combining acute accent. The third is a joined emoji.
+In the inspector trial, the workspace was named `QA Width Lighthouse Project ABCDEFGHIJKLMNOPQ`. The requested format keeps the emoji, then adds one space and up to the selected number of characters from the start of the name. The dimensions below are Windows UI Automation measurements at 96 DPI. The full native label measured 225 DIP, with the first tab at x = 269 DIP.
 
-| Name character limit | Displayed label | Button width (DIP) | First-tab x (DIP) |
-| --- | --- | ---: | ---: |
-| 0 | `📽️` | 33 | 77 |
-| 1 | `📽️ 가` | 48 | 92 |
-| 2 | `📽️ 가é` | 55 | 99 |
-| 3 | `📽️ 가é👩‍💻` | 71 | 115 |
-| 99 | `📽️ 가é👩‍💻 회의` | 98 | 142 |
+| Name character limit | Expected label | Inspector readback | Button width (DIP) | First-tab x (DIP) |
+| ---: | --- | --- | ---: | ---: |
+| 0 | `📽️` | `📽️` | 33 | 77 |
+| 1 | `📽️ Q` | `📽️ q` | 43 | 87 |
+| 2 | `📽️ QA` | `📽️ qa` | 49 | 93 |
 
-After the rename, the tester applied each limit separately. Automatic reapplication of a previously selected positive limit remains unverified.
+**Case preservation.** Chromium's native UI inspector lowercases ASCII property values before calling the metadata setter. This changed the visible prefix in the two uppercase examples. The tooltip property retained the original capitalization and Windows UI Automation retained the full emoji-prefixed name. Case preservation still needs verification in an ordinary PDB-free Windhawk launch. [Chromium inspector value conversion](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/components/ui_devtools/views/ui_element_with_metadata.cc#147)
 
-The native full label also measured 98 DIP with first-tab x = 142. All settings retained the full workspace name in the tooltip property and the full emoji-prefixed name in Windows UI Automation. Every tab measured 256 DIP. For the long name starting with uppercase `QA`, limits 1 and 2 read back as `📽️ q` and `📽️ qa`. Chromium’s inspector lowercases ASCII property values before calling the metadata setter. This result rules out that inspector edit for case-preserving previews. [Chromium inspector value conversion](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/components/ui_devtools/views/ui_element_with_metadata.cc#147)
+A separate rename tested a name beginning with a Hangul syllable, a Latin letter with a combining acute accent, and a joined emoji. Each counted as one user-perceived character. Limits 1, 2 and 3 produced button widths of 48, 55 and 71 DIP and first-tab positions of 92, 99 and 115 DIP. A limit of 99 restored the full 98 DIP label and first-tab x of 142. The first tab stayed 256 DIP wide in both trials.
+
+After the rename, the tester applied each limit separately. Automatic reapplication of a previously selected positive limit remains unverified. [Open implementation and verification issue](https://github.com/wld159/edge-top-frame-customizer/issues/3)
 
 Both a count setting and an emoji-only switch still need an ordinary-launch path that updates the visible child label at first display and after Edge rewrites it. The existing rename observer and the tested Windows accessibility interfaces do not provide that setter. The trials used the shared desktop lock and removed the isolated application copies, processes and profiles.
 

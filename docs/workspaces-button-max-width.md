@@ -32,6 +32,47 @@ The inspector exposed `MaxSize` on `SpaceworkButton` and `ElideBehavior` on its 
 
 All live runs used the shared desktop lock and disposable profiles. An initial test with a copied browser encountered a renderer `STATUS_ACCESS_DENIED`. The table uses the installed executable with isolated profiles. Each run used the existing Windhawk registration and cleaned up its test processes and profile.
 
+## Showing only the workspace emoji
+
+A signed-out, unpinned workspace in an isolated copy of Edge 158.0.4370.45 x64 used the same projector emoji (`📽️`) before and after a rename. In the native UI inspector, changing only the visible child label's `Text` to that emoji let Edge recompute the toolbar layout. The button retained its native `225x32` maximum. The test did not set the workspace name, tooltip or accessibility name through the inspector.
+
+The window used horizontal tabs, one 256 DIP regular tab and 96 DPI. First-tab x is measured from the window's left edge. The long name was `QA Width Lighthouse Project ABCDEFGHIJKLMNOPQ`.
+
+| Workspace name | Native button width → emoji only (DIP) | Native first-tab x → emoji only (DIP) | Space recovered (DIP) |
+| --- | ---: | ---: | ---: |
+| Long name | 225 → 33 | 269 → 77 | 192 |
+| `QA Bay` | 75 → 33 | 119 → 77 | 42 |
+
+Windows UI Automation reported `📽️`, a space and the complete current workspace name in the button's `Name` property in all four states. Clicking the emoji opened the Workspaces menu for both names. The test confirmed the visible **New workspace** command in each menu. Renaming the workspace back to the long name restored its native label, 225 DIP width and first-tab x of 269 DIP.
+
+[Long name before the edit, with its native focus tooltip](workspaces-button-emoji-native.png) · [Emoji-only button, with the full long name on mouse hover](workspaces-button-emoji-long-hover.png) · [Emoji-only button after renaming, with `QA Bay` on mouse hover](workspaces-button-emoji-short-hover.png)
+
+Both the long and short names appeared in a separate native tooltip popup on mouse hover with the button unfocused. Giving the button keyboard focus also showed the full name in both cases. Each popup was checked against the current workspace name through Windows UI Automation.
+
+Saving the new name made Edge write the full label again. In one run the first automatic emoji edit read back successfully, but the next independent inspection found `📽️ QA Bay` and a width of 75 DIP. A repeat run watched the visible label across fresh inspector connections. It reapplied the emoji twice, then read it back on five successive checks spanning at least 2.2 seconds since the last edit. An independent measurement confirmed 33 DIP and first-tab x of 77 before checking both tooltip triggers and opening the menu.
+
+The native UI inspector was enabled for this experiment. It edited an already visible button. Applying the presentation before the first paint and preserving it through renames in an ordinary PDB-free Windhawk launch remain unverified.
+
+## Limiting the number of displayed name characters
+
+Each run used a disposable Edge 158.0.4370.45 x64 profile and an unpinned workspace with one horizontal tab. The ordinary launch exposed only the button in the Windows UI Automation raw tree. At first display and after a rename it had no child, no native window handle and no writable value pattern. It offered `ExpandCollapse` and `ScrollItem`. A second ordinary launch located the same button by its full accessible name and bounds in the workspace window's MSAA tree. Calling `IAccessible::put_accValue` with the emoji returned `E_FAIL` (`0x80004005`). The button remained 225 DIP wide and the first tab stayed at x = 269. [Windows button control patterns](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-supportbuttoncontroltype)
+
+In the inspector-enabled profile, the trial kept the workspace emoji and took up to the requested number of extended grapheme clusters from the beginning of the name. It added one space only when including part of the name. The table uses the actual label readback and Windows UI Automation bounds at 96 DPI after the workspace was renamed to `가é👩‍💻 회의`. The second character uses a combining acute accent. The third is a joined emoji.
+
+| Name character limit | Displayed label | Button width (DIP) | First-tab x (DIP) |
+| --- | --- | ---: | ---: |
+| 0 | `📽️` | 33 | 77 |
+| 1 | `📽️ 가` | 48 | 92 |
+| 2 | `📽️ 가é` | 55 | 99 |
+| 3 | `📽️ 가é👩‍💻` | 71 | 115 |
+| 99 | `📽️ 가é👩‍💻 회의` | 98 | 142 |
+
+After the rename, the tester applied each limit separately. Automatic reapplication of a previously selected positive limit remains unverified.
+
+The native full label also measured 98 DIP with first-tab x = 142. All settings retained the full workspace name in the tooltip property and the full emoji-prefixed name in Windows UI Automation. Every tab measured 256 DIP. For the long name starting with uppercase `QA`, limits 1 and 2 read back as `📽️ q` and `📽️ qa`. Chromium’s inspector lowercases ASCII property values before calling the metadata setter. This result rules out that inspector edit for case-preserving previews. [Chromium inspector value conversion](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/components/ui_devtools/views/ui_element_with_metadata.cc#147)
+
+Both a count setting and an emoji-only switch still need an ordinary-launch path that updates the visible child label at first display and after Edge rewrites it. The existing rename observer and the tested Windows accessibility interfaces do not provide that setter. The trials used the shared desktop lock and removed the isolated application copies, processes and profiles.
+
 ## Icon-only toggle acceptance checks
 
 In a regular Edge launch with Windhawk and no PDB, record the visible label and first-tab position for a short workspace name, a long workspace name, and the default window with the native icon-only button visible. Use the same window size and DPI throughout.

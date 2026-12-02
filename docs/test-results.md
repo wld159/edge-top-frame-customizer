@@ -178,3 +178,20 @@ if ($LASTEXITCODE -ne 0) { throw "Windhawk compile failed ($LASTEXITCODE)" }
 2026-12-02, Edge 158.0.4370.45 x64에서 Microsoft TTD 1.11.611.0과 WinDbg 번들 1.11.618.0으로 각각 연결을 시도했다. 두 번 모두 원본 고정 탭 72 DIP를 확인한 다음, 섀도 스택 보호를 활성화한 프로세스에 대한 녹화가 초기화 단계에서 거부됐다. 복원 동작을 담은 재생 파일은 0개였다.
 
 **이전 TTD 실행에서 Windhawk의 40 / 32 DIP 확보 공간은 모두 미측정이었다.** 앞선 표의 0 DIP는 네이티브 검사기의 공통 뷰 속성을 변경한 별도 실험에서 관측한 값이다. [녹화기별 결과 및 원문 오류](symbol-investigation.md#관리자-권한-ttd-녹화-결과)
+
+## Minimum drag area on a crowded horizontal strip
+
+On December 2, 2026, Edge 158.0.4370.45 x64 was started with 28 local fixture tabs in a separate profile at 200% display scaling. The restored window was measured at 825 DIP wide, narrowed to 690 DIP, and measured again. The regular tabs were 32–37 DIP wide. The normally launched browser had Windhawk and the installed 0.2.3 mod loaded.
+
+The [drag area acceptance test](../tests/Measure-EdgeDragArea.ps1) measures the contiguous Windows caption hit target on the horizontal centerline of the grab handle. It presses the left mouse button near the far end of the requested width, moves the pointer 64 pixels right and 32 down, releases it, and measures the actual window rectangle.
+
+| Launch and layout | Window width | Fixture tabs reported by UI Automation | Grab handle | Draggable width | Drag point from start | Window displacement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Normal, installed 0.2.3 | 825 DIP | 28 | 42 DIP | 42 DIP | 41 DIP | +56, +28 px |
+| Normal, installed 0.2.3 | 690 DIP | 28 | 42 DIP | 42 DIP | 41 DIP | +56, +28 px |
+| Isolated UI inspector, 58 DIP added to trailing layout margin | 825 DIP | 28 | 42 DIP | 100 DIP | 99 DIP | +56, +28 px |
+| Same diagnostic window after resize | 690 DIP | 24 | 42 DIP | 100 DIP | 99 DIP | +56, +28 px |
+
+The window retained its size during each drag. The normal launch passed the 42-DIP test and failed the 100-DIP test at both widths. The 100-DIP results came from editing the strip's layout margin in the native UI inspector. The normal-launch test rejects debugging flags. A Windhawk setting for the wider area remains unverified.
+
+The [Chromium 158 horizontal strip source](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#103) gives the grab handle a preferred size of 42 × 0 DIP. Both Edge runs reported a 42-DIP handle. Its accessible width alone would have missed the extra 58 DIP of usable caption space.

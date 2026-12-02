@@ -1,6 +1,6 @@
 ﻿# Edge Top Frame Customizer
 
-Adjust the width of pinned tabs in Microsoft Edge's top horizontal tab strip. Version **0.2.3** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** in 1-DIP steps. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md)
+Adjust the width of pinned tabs in Microsoft Edge's top horizontal tab strip. Version **0.2.3** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** in 1-DIP steps. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
 
 ## Which part of Edge changes?
 

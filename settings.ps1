@@ -1,0 +1,161 @@
+﻿#Requires -Version 5.1
+param(
+    [ValidatePattern('\A(?:3[2-9]|[4-6][0-9]|7[0-2])\z')]
+    [string]$SaveWidth
+)
+
+$ErrorActionPreference = 'Stop'
+$modPath = 'SOFTWARE\Windhawk\Engine\Mods\local@edge-top-frame-customizer'
+$registry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+$scriptPath = $PSCommandPath
+
+$useKorean = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'ko'
+
+function Get-Text([string]$english, [string]$korean) {
+    if ($useKorean) { return $korean }
+    return $english
+}
+
+function Get-SavedWidth {
+    $key = $registry.OpenSubKey("$modPath\Settings")
+    if (!$key) { throw (Get-Text 'Check that Edge Top Frame Customizer is installed in Windhawk.' 'Windhawk에 Edge 상단 프레임 사용자 지정 Mod가 설치되어 있는지 확인해 주세요.') }
+    try {
+        $value = [string]$key.GetValue('pinnedTabWidth')
+        if ($value -cmatch '\A(?:3[2-9]|[4-6][0-9]|7[0-2])\z') { return [int]$value }
+        return 72
+    } finally { $key.Dispose() }
+}
+
+function Set-SavedWidth([int]$width) {
+    if ($width -lt 32 -or $width -gt 72) { throw (Get-Text 'Choose a width between 32 and 72 DIP.' '32~72 DIP 중에서 선택해 주세요.') }
+    $mod = $registry.OpenSubKey($modPath, $true)
+    if (!$mod) { throw (Get-Text 'The Windhawk mod could not be found.' 'Windhawk Mod를 찾을 수 없습니다.') }
+    try {
+        if ($mod.GetValue('Version') -ne '0.2.2') { throw (Get-Text 'This settings window requires mod version 0.2.2.' '이 설정 창은 Mod 0.2.2용입니다.') }
+        $settings = $mod.OpenSubKey('Settings', $true)
+        if (!$settings) { throw (Get-Text 'The Windhawk settings could not be found.' 'Windhawk 설정을 찾을 수 없습니다.') }
+        try { $settings.SetValue('pinnedTabWidth', [string]$width, 'String') }
+        finally { $settings.Dispose() }
+        $seconds = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -band 0x7fffffff
+        $mod.SetValue('SettingsChangeTime', [int]$seconds, 'DWord')
+    } finally { $mod.Dispose() }
+}
+
+if ($PSBoundParameters.ContainsKey('SaveWidth')) {
+    try { Set-SavedWidth ([int]$SaveWidth); exit 0 }
+    catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+}
+
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+[Windows.Forms.Application]::EnableVisualStyles()
+$form = [Windows.Forms.Form]::new()
+$form.Text = (Get-Text 'Edge Top Frame Customizer' 'Edge 상단 프레임 사용자 지정')
+$form.Font = [Drawing.Font]::new('Malgun Gothic', 10)
+$form.AutoScaleMode = 'Font'
+$form.AutoSize = $true
+$form.AutoSizeMode = 'GrowAndShrink'
+$form.FormBorderStyle = 'FixedDialog'
+$form.MaximizeBox = $false
+$form.MinimizeBox = $false
+$form.StartPosition = 'CenterScreen'
+
+$panel = [Windows.Forms.TableLayoutPanel]::new()
+$panel.AutoSize = $true
+$panel.Padding = [Windows.Forms.Padding]::new(14)
+$panel.ColumnCount = 2
+$form.Controls.Add($panel)
+$label = [Windows.Forms.Label]::new()
+$label.Text = (Get-Text 'Horizontal pinned tab width (DIP)' '가로 고정 탭 너비 (DIP)')
+$label.Anchor = 'Left'
+$label.AutoSize = $true
+$panel.Controls.Add($label, 0, 0)
+$choice = [Windows.Forms.ComboBox]::new()
+$choice.DropDownStyle = 'DropDownList'
+$choice.Anchor = 'Left, Right'
+foreach ($width in 32..72) { [void]$choice.Items.Add($width) }
+$panel.Controls.Add($choice, 1, 0)
+
+$save = [Windows.Forms.Button]::new()
+$save.Text = (Get-Text 'Apply' '적용')
+$save.AutoSize = $true
+$restore = [Windows.Forms.Button]::new()
+$restore.Text = (Get-Text 'Restore 72 DIP' '72 DIP로 복원')
+$restore.AutoSize = $true
+$panel.Controls.Add($save, 0, 1)
+$panel.Controls.Add($restore, 1, 1)
+$form.AcceptButton = $save
+
+$status = [Windows.Forms.Label]::new()
+$status.AutoSize = $true
+$status.Margin = [Windows.Forms.Padding]::new(3, 10, 3, 3)
+$panel.Controls.Add($status, 0, 2)
+$panel.SetColumnSpan($status, 2)
+
+$scope = [Windows.Forms.Label]::new()
+$scope.AutoSize = $true
+$scope.Text = (Get-Text "Tested on Windows 11 x64 with Edge 158.0.4370.45`nHorizontal, non-split pinned tabs · 32–72 DIP" "검증 환경  Windows 11 x64 · Edge 158.0.4370.45`n지원 대상  가로 고정 탭(비분할) · 32~72 DIP")
+$panel.Controls.Add($scope, 0, 3)
+$panel.SetColumnSpan($scope, 2)
+
+function Save-Choice([int]$width) {
+    try {
+        try { Set-SavedWidth $width }
+        catch [System.UnauthorizedAccessException], [System.Security.SecurityException] {
+            $windowsPS = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+            $arguments = "-NoProfile -File ""$scriptPath"" -SaveWidth $width"
+            $writer = Start-Process $windowsPS -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru
+            if ($writer.ExitCode -ne 0) { throw (Get-Text 'The width could not be saved.' '너비를 저장하지 못했습니다.') }
+        }
+        if ((Get-SavedWidth) -ne $width) { throw (Get-Text 'The saved width differs from the selection.' '저장된 너비를 다시 확인해 주세요.') }
+        $choice.SelectedItem = $width
+        $status.Text = (Get-Text "Saved $width DIP · Restart Edge to apply" "$width DIP 저장됨 · Edge 재시작 필요")
+        $expected = if ($width -eq 72) {
+            (Get-Text 'Check that the first regular tab returns to its original position at 72 DIP.' '첫 일반 탭이 기본 너비(72 DIP)에서의 원래 위치로 돌아오는지 확인하세요.')
+        } else {
+            $shift = 3 * (72 - $width)
+            (Get-Text "Compared with 72 DIP, the first regular tab should move about $shift DIP to the left." "기본 72 DIP일 때와 비교해 첫 일반 탭이 왼쪽으로 약 $shift DIP 이동하는지 확인하세요.")
+        }
+        $message = if ($useKorean) {
+@"
+$width DIP를 저장했습니다. 열어 둔 작업을 저장한 뒤
+Edge 주소창에 다음 주소를 입력하고 Enter를 누르세요.
+edge://restart
+
+적용 시험
+Windhawk에서 Mod를 켜고 진단 모드를 끈 상태로 시험하세요.
+같은 크기의 가로 창에 고정 탭 3개와 일반 탭 1개를 두세요.
+$expected
+변화가 보이지 않으면 창의 가로 크기를 한 번 바꿔 보세요.
+"@
+        } else {
+@"
+Saved $width DIP. Save any work in your open tabs, then enter
+edge://restart in the Edge address bar and press Enter.
+
+Check the result
+Enable the mod and turn off Diagnostic only in Windhawk.
+Use three pinned tabs followed by one regular tab in a horizontal tab strip.
+Compare the tab positions at the same window size.
+$expected
+If the layout still looks unchanged, resize the window once.
+"@
+        }
+        $title = Get-Text 'Restart Edge and check the result' 'Edge 재시작 및 적용 시험'
+        [void][Windows.Forms.MessageBox]::Show($form, $message, $title,
+            [Windows.Forms.MessageBoxButtons]::OK, [Windows.Forms.MessageBoxIcon]::Information)
+    } catch {
+        [void][Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, $form.Text)
+    }
+}
+$save.Add_Click({ Save-Choice ([int]$choice.SelectedItem) })
+$restore.Add_Click({ Save-Choice 72 })
+try {
+    $choice.SelectedItem = Get-SavedWidth
+    $status.Text = (Get-Text 'Restart Edge after saving to apply the selected width.' '저장한 너비는 다음 Edge 재시작부터 적용됩니다.')
+    [void]$form.ShowDialog()
+} catch {
+    [void][Windows.Forms.MessageBox]::Show($_.Exception.Message)
+} finally {
+    $form.Dispose()
+    $registry.Dispose()
+}

@@ -9,7 +9,7 @@
 
 ## Vertical tabs
 
-- [ ] **Collapsed pane width** — Adjust the width of the icon column when the vertical tab pane is collapsed. Measure the shift of the adjacent web content edge at the same window size.
+- [ ] ~~**Collapsed pane width** — Adjust the width of the icon column when the vertical tab pane is collapsed.~~ Currently infeasible on Edge 158.0.4370.45 x64 through the available settings. Chromium fixes its collapsed width at 56 DIP. Edge kept its 41-DIP column and its web content edge stayed at the same position when the saved Chromium width changed from 160 to 320 DIP. [Chromium vertical tab widths](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/tabs/vertical_tab_strip_state.h#17)
 - [ ] ~~**Tab row height** — Adjust the height of each tab row in the expanded pane.~~ : Currently infeasible on Edge 158.0.4370.45 x64. The public interfaces checked expose no row-height setting. With 24 ordinary tabs in a 377-DIP viewport, the 24-DIP inspector layout fit 13 full rows. Resizing the window or restarting Edge restored 32-DIP rows and 10 full rows. [Vertical tabs policy](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/verticaltabsallowed)
 
 ## Window frame

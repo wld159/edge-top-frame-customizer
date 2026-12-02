@@ -14,5 +14,5 @@
 
 ## Window frame
 
-- [x] **Minimum drag area width** — Reserve up to 100 DIP beside the horizontal tabs. With 28 tabs open, a drag from the 99-DIP point moved the window at both 825 and 690 DIP. [Normal-launch measurements](docs/test-results.md#024-minimum-drag-area-width)
+- [x] **Minimum drag area width** — Choose 10–100 DIP beside the horizontal tabs. The default is 42 DIP. With 28 tabs open, the window moved at all three tested settings at both 825 and 690 DIP. [Normal-launch measurements](docs/test-results.md#025-drag-width-and-restore)
 - [ ] **Window control button width** — Apply the selected width to each of the minimize, maximize/restore, and close buttons. Verify each button’s click boundaries and check that hovering over maximize still opens Windows 11 Snap Layouts when enabled. [Microsoft Snap Layouts guidance](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-snap-layout-menu)

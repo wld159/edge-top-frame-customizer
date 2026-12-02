@@ -1,6 +1,6 @@
 ﻿# Edge Top Frame Customizer
 
-Adjust pinned tab width and reserve space to drag the window from Microsoft Edge's horizontal tab strip. Version **0.2.4** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and up to **100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
+Adjust pinned tab width and reserve space to drag the window from Microsoft Edge's horizontal tab strip. Version **0.2.5** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
 
 ## Which part of Edge changes?
 
@@ -27,9 +27,9 @@ The diagram uses measurements from Edge at 200% scaling with three horizontal, n
 
 ### Minimum drag area width (`minimumDragAreaWidth`)
 
-In Windhawk's **Settings**, set **Minimum drag area width (DIP)** to **100**, save and restart Edge. The strip reserves at least the requested width between the tabs and the window controls. A smaller request keeps any wider native handle. The default **0** uses Edge's native layout. Values outside 0–100 also use the native layout.
+In Windhawk's **Settings**, choose **10–100 DIP** for **Minimum drag area width (DIP)**, save and restart Edge. Choose **10 DIP** to leave more room for tabs on a crowded strip or **100 DIP** for a wider grip. A window with fewer tabs can have additional draggable space. **42 DIP** restores the native handle. Missing values, the old native setting of 0 and out-of-range values use this default.
 
-With 28 tabs open at 200% scaling, the draggable area measured 100 DIP at both 825 and 690 DIP window widths. Dragging 99 DIP into the area moved the window at both sizes. [Normal-launch measurements](docs/test-results.md#024-minimum-drag-area-width)
+With 28 tabs open, the draggable area measured 10, 42 and 100 DIP at the corresponding settings, both before and after narrowing the window from 825 to 690 DIP. Dragging from inside each area moved the window. [Normal-launch measurements](docs/test-results.md#025-drag-width-and-restore)
 
 ## Install and apply
 
@@ -41,13 +41,15 @@ With 28 tabs open at 200% scaling, the draggable area measured 100 DIP at both 8
 
 ### Optional Windows settings window
 
-To adjust pinned tabs with the local mod installed, run the following from the repository directory in Windows PowerShell. The helper uses English by default and Korean on systems with a Korean display language.
+To adjust pinned tabs or the minimum drag area with the local mod installed, run the following from the repository directory in Windows PowerShell. The helper uses English by default and Korean on systems with a Korean display language.
 
 ```powershell
 powershell.exe -NoProfile -STA -File .\settings.ps1
 ```
 
-**Apply** saves the selected width. **Restore 72 DIP** saves the native width. Both buttons show the restart and verification instructions after saving. Windows may request administrator approval to write the mod settings. The mod accepts valid integer settings from version 0.2.1 and falls back to 72 DIP for a malformed or out-of-range saved value. [Settings helper](settings.ps1)
+**Apply drag width** saves the selected drag area width. **Restore default (42 DIP)** saves 42 DIP for the drag area only. Restart Edge to apply either change.
+
+For pinned tabs, **Apply** saves the selected width. **Restore 72 DIP** saves the native width. Both buttons show the restart and verification instructions after saving. Windows may request administrator approval to write the mod settings. The mod accepts valid integer settings from version 0.2.1 and falls back to 72 DIP for a malformed or out-of-range saved value. [Settings helper](settings.ps1)
 
 ## Engineering records
 

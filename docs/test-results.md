@@ -1,5 +1,22 @@
 ﻿# 빌드 및 시험 결과
 
+## 0.2.5 drag width and restore
+
+On December 2, 2026, Windhawk 1.7.3 loaded 0.2.5 in an isolated copy of Edge 158.0.4370.45 x64 at 100% scaling. For each setting, a fresh profile opened 28 tabs. The [pointer test](../tests/Measure-EdgeDragArea.ps1) measured the continuous caption hit target and moved the restored window, first at 825 DIP and then at 690 DIP.
+
+| Setting | Window width | Visible fixture tabs in UI Automation | Grab handle / caption target | Drag offset | Window movement (px) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 DIP | 825 DIP | 28 | 10 / 10 DIP | 8 DIP | +56, +28 |
+| 10 DIP | 690 DIP | 28 | 10 / 10 DIP | 8 DIP | +56, +28 |
+| 42 DIP | 825 DIP | 28 | 42 / 42 DIP | 40 DIP | +48, +24 |
+| 42 DIP | 690 DIP | 27 | 42 / 42 DIP | 40 DIP | +56, +28 |
+| 100 DIP | 825 DIP | 28 | 100 / 100 DIP | 98 DIP | +56, +28 |
+| 100 DIP | 690 DIP | 23 | 100 / 100 DIP | 98 DIP | +56, +28 |
+
+All six drags preserved the window size. The temporary Windhawk registration, DLL, copied browser and profiles were removed after the trial.
+
+In separate English and Korean Windows settings form tests, the width menu offered 10 through 100 DIP in 1-DIP steps and displayed the 42-DIP default. The Apply button saved 100 and 10 in turn. The drag-area restore button then selected and saved 42 while the pinned-tab width stayed at 52. The tests used a temporary registry key. A legacy saved value of 0 opened at 42 DIP.
+
 ## 0.2.4 minimum drag area width
 
 On December 2, 2026, Windhawk 1.7.3 loaded the test DLL in a normally launched copy of Edge 158.0.4370.45 x64. Each run opened 28 local tabs in a fresh profile at 200% scaling. The same restored window was resized from 825 to 690 DIP. The [acceptance test](../tests/Measure-EdgeDragArea.ps1) measured the contiguous caption hit target and dragged the window from its far end. All six drags preserved the window size.
@@ -128,7 +145,7 @@ $flags = @(
     '-std=c++23', '-O2', '-Wall', '-shared', '-DUNICODE', '-D_UNICODE',
     '-DWINVER=0x0A00', '-D_WIN32_WINNT=0x0A00', '-D_WIN32_IE=0x0A00',
     '-DNTDDI_VERSION=0x0A000008', '-D__USE_MINGW_ANSI_STDIO=0', '-DWH_MOD',
-    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.4"',
+    '-DWH_MOD_ID=L"local@edge-top-frame-customizer"', '-DWH_MOD_VERSION=L"0.2.5"',
     $engineLib, '-x', 'c++', $source, '-include', 'windhawk_api.h',
     '-target', 'x86_64-w64-mingw32', '-lbcrypt', '-lshell32', '-Wl,--export-all-symbols', '-o', $output
 )

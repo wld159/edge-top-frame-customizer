@@ -4,7 +4,7 @@
 // @name            Edge Top Frame Customizer
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
 // @description     Customize Workspaces labels, pinned tab width, drag areas and Touch mode on the verified Edge 158 x64 build.
-// @description:ko-KR 검증된 Edge 158 x64에서 작업 영역 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
+// @description:ko-KR 검증된 Edge 158 x64에서 Workspace 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
 // @version         0.2.7
 // @include         msedge.exe
 // @architecture    x86-64
@@ -183,7 +183,7 @@ Use Edge's label to restore the native display after restarting.
   - "off": "끄기 (탭 행 41 DIP, 도구 모음 40 DIP)"
 - workspaceNameCharacters: "edge"
   $name: Workspaces name characters
-  $name:ko-KR: 작업 영역 이름 표시 글자 수
+  $name:ko-KR: Workspace 이름 표시 글자 수
   $description: Show the emoji and up to this many name characters. Save and restart Edge.
   $description:ko-KR: 이모지 뒤에 표시할 이름의 글자 수를 선택한 뒤 Edge를 다시 시작하세요.
   $options:

@@ -3,7 +3,7 @@
 ## Horizontal tabs
 
 - [x] **Pinned tab width** — Set the width of each horizontal, non-split pinned tab from 32 to 72 DIP in 1-DIP steps. The default is 72 DIP. [Verified measurements](docs/test-results.md#023-width-only-settings)
-- [ ] **Workspaces button max width** — Cap the width of the button when a workspace has a long name. Truncate the label with an ellipsis at the cap. Compare the first tab’s position with short, long, and icon-only button states to verify that only the long label is constrained.
+- [x] **Workspaces button name length** — Show only the emoji or show the emoji and up to one or two characters of a saved workspace name. The 0.2.7 normal-launch test preserved capitalization, the full hover tooltip, and the full accessible name. [Measurements](docs/workspaces-windhawk.md) · [Rename follow-up](https://github.com/wld159/edge-top-frame-customizer/issues/3)
 - [ ] ~~**New tab button width** — Adjust the width occupied by the `+` button after the last tab.~~ Dropped as unnecessary. In the isolated Edge 158 trial, reducing the single button from 32 to 24 DIP freed 8 DIP per tab strip and narrowed its click target by the same amount.
 - [x] **Tab strip height via Edge Touch mode** — Choose On or Off in Windhawk Settings. On the verified build the tab row measures 47 or 41 DIP, respectively, and the address toolbar changes with it. [Row height and vertical centering](docs/tab-strip-height.md)
 

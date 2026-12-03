@@ -1,6 +1,6 @@
 ﻿# Edge Top Frame Customizer
 
-Choose Edge Touch mode, adjust pinned tab width and reserve space to drag the window from the horizontal tab strip. Version **0.2.6** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
+Choose Edge Touch mode, shorten Workspaces labels, adjust pinned tab width and reserve space to drag the window from the horizontal tab strip. Version **0.2.7** supports **Windows 11 x64, Edge 158.0.4370.45** (verified binary), and **Windhawk 1.7.3**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
 
 ## Which part of Edge changes?
 
@@ -41,6 +41,12 @@ In Windhawk, open **Edge Top Frame Customizer → Settings → Edge Touch mode**
 | Off | 41 DIP | 40 DIP |
 
 Edge Touch mode changes the browser layout, including button hit areas. Saving On or Off updates Edge's native `browser.touch_mode` preference in the browser process. Open windows adopt the layout immediately, and Edge saves the choice for subsequent launches. [Measured heights and icon alignment](docs/tab-strip-height.md)
+
+### Workspaces name characters
+
+In Windhawk's **Settings**, set **Workspaces name characters** to **0**, **1** or **2**, then restart Edge. The button shows the workspace emoji alone at 0, or the emoji, a space, and up to the selected number of characters in their original case. The workspace's saved name, hover tooltip and accessible name retain the full name. Select **Use Edge's label** and restart Edge to restore the default display.
+
+[Normal-launch measurements and captures](docs/workspaces-windhawk.md)
 
 ## Install and apply
 

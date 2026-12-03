@@ -3,12 +3,12 @@
 // @id              edge-top-frame-customizer
 // @name            Edge Top Frame Customizer
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
-// @description     Adjust pinned tab width, minimum drag area width and Touch mode in the horizontal tab strip on the verified Edge 158 x64 build.
-// @description:ko-KR 검증된 Edge 158 x64에서 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
-// @version         0.2.6
+// @description     Customize Workspaces labels, pinned tab width, drag areas and Touch mode on the verified Edge 158 x64 build.
+// @description:ko-KR 검증된 Edge 158 x64에서 작업 영역 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
+// @version         0.2.7
 // @include         msedge.exe
 // @architecture    x86-64
-// @compilerOptions -lbcrypt -lshell32 -lcomctl32
+// @compilerOptions -lbcrypt -lshell32 -lcomctl32 -licu
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
@@ -17,6 +17,8 @@ On the verified x64 Edge 158.0.4370.45 build, Touch mode changes the tab row
 and toolbar together through Edge's native browser preference.
 Restart Edge after changing pinned tab width or minimum drag area width.
 Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
+Choose 0, 1 or 2 Workspaces name characters after the emoji, then restart Edge.
+Use Edge's label to restore the native display after restarting.
 */
 // ==/WindhawkModReadme==
 
@@ -179,13 +181,98 @@ Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
   - edge: "Edge 설정 따르기"
   - "on": "켜기 (탭 행 47 DIP, 도구 모음 52 DIP)"
   - "off": "끄기 (탭 행 41 DIP, 도구 모음 40 DIP)"
+- workspaceNameCharacters: "edge"
+  $name: Workspaces name characters
+  $name:ko-KR: 작업 영역 이름 표시 글자 수
+  $description: Show the emoji and up to this many name characters. Save and restart Edge.
+  $description:ko-KR: 이모지 뒤에 표시할 이름의 글자 수를 선택한 뒤 Edge를 다시 시작하세요.
+  $options:
+  - edge: "Use Edge's label"
+  - "0": "Emoji only"
+  - "1": "Emoji and 1 character"
+  - "2": "Emoji and 2 characters"
+  $options:ko-KR:
+  - edge: "Edge 기본 표시"
+  - "0": "이모지만"
+  - "1": "이모지와 한 글자"
+  - "2": "이모지와 두 글자"
 */
 // ==/WindhawkModSettings==
 
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <new>
+#include <optional>
+#include <string>
+#include <string_view>
+
+// Windows exports this ICU subset from icu.dll. Declare the C ABI here so the
+// mod builds with Windhawk's bundled compiler without a Windows SDK include path.
+extern "C" {
+struct UBreakIterator;
+__declspec(dllimport) UBreakIterator* __cdecl ubrk_open(
+    int32_t type, const char* locale, const char16_t* text, int32_t length, int32_t* status);
+__declspec(dllimport) int32_t __cdecl ubrk_next(UBreakIterator* iterator);
+__declspec(dllimport) void __cdecl ubrk_close(UBreakIterator* iterator);
+__declspec(dllimport) int8_t __cdecl u_hasBinaryProperty(int32_t codePoint, int32_t property);
+}
+
+namespace {
+constexpr int32_t kIcuCharacterBreak = 0;
+constexpr int32_t kIcuDone = -1;
+constexpr int32_t kIcuRegionalIndicator = 62;
+constexpr int32_t kIcuExtendedPictographic = 64;
+constexpr int kNativeWorkspaceName = -1;
+
+std::optional<std::u16string> FormatWorkspaceButtonLabel(
+    std::u16string_view emoji, std::u16string_view name, uint32_t limit) {
+    std::u16string label(emoji);
+    if (limit == 0 || name.empty()) return label;
+
+    size_t end = name.size();
+    if (limit < end) {
+        if (end > static_cast<size_t>((std::numeric_limits<int32_t>::max)()))
+            return std::nullopt;
+        int32_t status = 0;
+        std::unique_ptr<UBreakIterator, decltype(&ubrk_close)> characters(
+            ubrk_open(kIcuCharacterBreak, "", name.data(), static_cast<int32_t>(end), &status),
+            &ubrk_close);
+        // ICU warning values are negative and preserve a usable iterator.
+        if (!characters || status > 0) return std::nullopt;
+        for (uint32_t count = 0; count < limit; ++count) {
+            const int32_t boundary = ubrk_next(characters.get());
+            if (boundary == kIcuDone) break;
+            end = static_cast<size_t>(boundary);
+        }
+    }
+    if (!label.empty()) label.push_back(u' ');
+    label.append(name.substr(0, end));
+    return label;
+}
+
+bool StartsWithWorkspaceEmoji(std::u16string_view emoji) {
+    if (emoji.empty()) return false;
+    int32_t first = emoji.front();
+    if (emoji.size() > 1 && first >= 0xd800 && first <= 0xdbff &&
+        emoji[1] >= 0xdc00 && emoji[1] <= 0xdfff) {
+        first = 0x10000 + ((first - 0xd800) << 10) + (emoji[1] - 0xdc00);
+    }
+    return u_hasBinaryProperty(first, kIcuExtendedPictographic) ||
+           u_hasBinaryProperty(first, kIcuRegionalIndicator) || emoji.back() == u'\u20e3';
+}
+
+int WorkspaceNameLimit(std::wstring_view value) {
+    if (value.size() != 1 || value.front() < L'0' || value.front() > L'2')
+        return kNativeWorkspaceName;
+    return value.front() - L'0';
+}
+}  // namespace
+
+#ifndef WORKSPACE_LABEL_FORMATTER_TEST
 #include <windhawk_api.h>
 #include <bcrypt.h>
 #include <shellapi.h>
-#include <cstdint>
 #include <cstring>
 
 #include <windhawk_utils.h>
@@ -268,6 +355,99 @@ template<typename T> T Field(const void* object, size_t offset) {
     T result;
     memcpy(&result, static_cast<const Byte*>(object) + offset, sizeof(result));
     return result;
+}
+
+// This entry point is the verified SpaceworkButton override of the Views size
+// routine. Its base implementation measures the existing child label.
+constexpr size_t kWorkspaceButtonVtable = 0x1258a9e8;
+constexpr size_t kCalculatePreferredSizeSlot = 0x2b0;
+constexpr size_t kWorkspacePreferredSize = 0x313c520;
+constexpr size_t kWorkspaceChildLabel = 0x568;
+constexpr size_t kLabelTextGetter = 0xff2f1e;
+constexpr size_t kLabelSetTextSlot = 0x3a0;
+
+struct WorkspaceLabelText {
+    const char16_t* data;
+    size_t length;
+};
+static_assert(sizeof(WorkspaceLabelText) == 16);
+using GetLabelText = WorkspaceLabelText* (*)(const void*, WorkspaceLabelText*);
+using SetLabelText = void (*)(void*, const WorkspaceLabelText*);
+
+int workspaceNameCharacters = kNativeWorkspaceName;
+const Byte* workspaceButtonVtable;
+uintptr_t workspaceCodeStart, workspaceCodeEnd;
+GetLabelText getWorkspaceLabelText;
+GetHandleSize originalWorkspacePreferredSize;
+
+int ReadWorkspaceNameLimit() {
+    PCWSTR saved = Wh_GetStringSetting(L"workspaceNameCharacters");
+    const int limit = saved ? WorkspaceNameLimit(saved) : kNativeWorkspaceName;
+    if (saved) Wh_FreeStringSetting(saved);
+    return limit;
+}
+
+void ApplyWorkspaceNameLimit(const void* button) {
+    if (Field<const Byte*>(button, 0) != workspaceButtonVtable) return;
+    void* label = Field<void*>(button, kWorkspaceChildLabel);
+    if (!label) return;
+    const auto* vtable = Field<const Byte*>(label, 0);
+    const auto setter = Field<uintptr_t>(vtable, kLabelSetTextSlot);
+    if (setter < workspaceCodeStart || setter >= workspaceCodeEnd) return;
+
+    WorkspaceLabelText text{};
+    if (getWorkspaceLabelText(label, &text) != &text || !text.data ||
+        text.length < 3 || text.length > 4096) return;
+    const std::u16string_view full(text.data, text.length);
+    const size_t separator = full.find(u' ');
+    if (separator == full.npos || separator + 1 == full.size()) return;
+    const auto emoji = full.substr(0, separator);
+    if (!StartsWithWorkspaceEmoji(emoji)) return;
+
+    const auto display = FormatWorkspaceButtonLabel(
+        emoji, full.substr(separator + 1), workspaceNameCharacters);
+    if (!display || *display == full) return;
+
+    // The parent button retains the full tooltip and accessible name.
+    const WorkspaceLabelText replacement{display->data(), display->size()};
+    reinterpret_cast<SetLabelText>(setter)(label, &replacement);
+}
+
+HandleSize* ReadWorkspacePreferredSize(const void* button, HandleSize* size,
+                                       const void* available) {
+    // Changing the label can invalidate the parent's preferred size.
+    static thread_local bool updating = false;
+    if (!updating) {
+        updating = true;
+        try {
+            ApplyWorkspaceNameLimit(button);
+        } catch (const std::bad_alloc&) {
+            // Leave the native label in place if the prefix cannot be allocated.
+        }
+        updating = false;
+    }
+    return originalWorkspacePreferredSize(button, size, available);
+}
+
+bool InstallWorkspaceHook(const Byte* base, const IMAGE_NT_HEADERS64* nt) {
+    const auto* sections = IMAGE_FIRST_SECTION(nt);
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+        if (memcmp(sections[i].Name, ".text\0\0\0", 8) != 0) continue;
+        workspaceCodeStart = reinterpret_cast<uintptr_t>(base) + sections[i].VirtualAddress;
+        workspaceCodeEnd = workspaceCodeStart + sections[i].Misc.VirtualSize;
+        break;
+    }
+    if (!workspaceCodeStart) return false;
+
+    workspaceButtonVtable = base + kWorkspaceButtonVtable;
+    const auto* preferredSize = base + kWorkspacePreferredSize;
+    if (Field<const Byte*>(workspaceButtonVtable, kCalculatePreferredSizeSlot) != preferredSize)
+        return false;
+
+    getWorkspaceLabelText = reinterpret_cast<GetLabelText>(const_cast<Byte*>(base) + kLabelTextGetter);
+    return Wh_SetFunctionHook(const_cast<Byte*>(preferredSize),
+                              reinterpret_cast<void*>(ReadWorkspacePreferredSize),
+                              reinterpret_cast<void**>(&originalWorkspacePreferredSize));
 }
 
 // Edge 158's own Touch mode settings handler obtains the browser's Local State
@@ -417,6 +597,9 @@ bool Install(HMODULE module) {
         nt->OptionalHeader.SizeOfImage != 0x17160000 || !VerifiedFile(module))
         return false;
 
+    if (workspaceNameCharacters != kNativeWorkspaceName && !InstallWorkspaceHook(base, nt))
+        return false;
+
     if (minimumDragAreaWidth != kDefaultDragAreaWidth) {
         // The verified image's FrameGrabHandle table has a dedicated preferred-size
         // method. Check the live table entry and complete method before installing.
@@ -515,7 +698,9 @@ BOOL Wh_ModInit() {
     touchMode = ReadTouchMode();
     requestedWidth = ReadWidth(L"pinnedTabWidth", kMinimumWidth, kOriginalWidth, kOriginalWidth);
     minimumDragAreaWidth = ReadWidth(L"minimumDragAreaWidth", 10, 100, kDefaultDragAreaWidth);
-    if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == kDefaultDragAreaWidth) return TRUE;
+    workspaceNameCharacters = ReadWorkspaceNameLimit();
+    if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == kDefaultDragAreaWidth &&
+        workspaceNameCharacters == kNativeWorkspaceName) return TRUE;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
     if (module) return Install(module);
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -553,4 +738,5 @@ void Wh_ModUninit() {
     if (setupThread) CloseHandle(setupThread);
     if (stopEvent) CloseHandle(stopEvent);
 }
+#endif  // WORKSPACE_LABEL_FORMATTER_TEST
 

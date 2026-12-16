@@ -1,12 +1,12 @@
 ﻿# Compatibility
 
-## 0.3.0 compatibility checks
+## 0.3.1 compatibility checks
 
 The mod runs in the x64 Edge browser process. It checks the file attached to the loaded module once and shares the result between layout hooks and Touch mode. A full version match requires the recorded file size, PE timestamp, image size and SHA-256. Every build must pass the local Windows signature check with the Microsoft Corporation publisher and Microsoft Code Signing PCA 2024 issuer. A signing-chain change requires review. No symbol or pattern download is needed.
 
 | Edge x64 | Policy | Evidence |
 | --- | --- | --- |
-| `158.0.4370.45` | Legacy exact build | Original [0.2.x measurements](test-results.md) and [Workspace tests](workspaces-windhawk.md). The original DLL was unavailable for the 0.3.0 rerun. |
+| `158.0.4370.45` | Legacy exact build | Original [0.2.x measurements](test-results.md) and [Workspace tests](workspaces-windhawk.md). The original DLL was unavailable for the 0.3.1 rerun. |
 | `158.0.4370.61` | Same-family patch | All four static checks passed. |
 | `159.0.4402.55` | Exact build | All four static checks passed. |
 | Other `158.0.4370.x` or `159.0.4402.x` | Same-family patch | Each requested feature needs a unique structural match. No other patch was tested. |
@@ -30,7 +30,7 @@ The script builds a temporary helper and maps each DLL without executing it. `Lo
 
 ### Validation on Windows 11 with Windhawk 1.7.3
 
-The offline tests ran the distribution resolver on both installed DLLs. Removing each of four candidate records from a private copy of the unwind table blocked exactly that feature in all eight cases. Synthetic hook tests covered horizontal pinned tabs, regular, vertical and split exclusions, alternate storage, drag widths and Korean Workspace labels. The standalone formatter tests cover Unicode graphemes.
+The offline tests ran the distribution resolver on both installed DLLs. Removing each of four candidate records from a private copy of the unwind table blocked exactly that feature in all eight cases. Synthetic hook tests covered horizontal pinned tabs, regular, vertical and split exclusions, alternate storage, drag widths and Korean Workspace labels. The standalone formatter tests cover Unicode graphemes. Settings tests cover integer bounds, default fallback, legacy strings and precedence of integer values.
 
 ```powershell
 $clang = "$env:ProgramFiles\Windhawk\Compiler\bin\clang++.exe"
@@ -52,7 +52,7 @@ Separate Edge profiles used local fixture pages and the native preference values
 
 On 159, pinning a tab through its context menu also produced 108/117 px at 150% and 144/156 px at 200% (Off/On). The saved default of 72 leaves both layouts native.
 
-The session could not create an isolated Windhawk registration. The 0.3.0 hooks were not exercised in a live browser. Before release, verify 60 DIP pins and a 15 DIP grip with a real drag, emoji-only display with full tooltip and accessible name, changes to Touch mode and persistence after restart. Repeat the default and boundary settings, combinations, resizing, vertical and split exclusions, delayed loading and restoration after disabling the mod in a disposable profile.
+The session could not create an isolated Windhawk registration. The 0.3.1 hooks were not exercised in a live browser. Before release, verify 60 DIP pins and a 15 DIP grip with a real drag, emoji-only display with full tooltip and accessible name, changes to Touch mode and persistence after restart. Repeat the default and boundary settings, combinations, resizing, vertical and split exclusions, delayed loading and restoration after disabling the mod in a disposable profile.
 
 ## Historical Edge 158 scope
 

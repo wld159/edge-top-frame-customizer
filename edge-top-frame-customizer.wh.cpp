@@ -5,7 +5,7 @@
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
 // @description     Customize Workspaces labels, pinned tab width, drag areas and Touch mode on supported Edge 158/159 x64 builds.
 // @description:ko-KR 지원되는 Edge 158/159 x64에서 Workspace 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
-// @version         0.3.0
+// @version         0.3.1
 // @include         msedge.exe
 // @architecture    x86-64
 // @compilerOptions -lbcrypt -lshell32 -lcomctl32 -licu -lversion -lwintrust -lcrypt32
@@ -26,150 +26,16 @@ Use Edge's label to restore the native display after restarting.
 
 // ==WindhawkModSettings==
 /*
-- pinnedTabWidth: "72"
+- pinnedTabWidth: 72
   $name: Pinned tab width (DIP)
   $name:ko-KR: 고정 탭 너비 (DIP)
-  $description: Select a width from 32 to 72 DIP. Restart Edge after saving.
-  $description:ko-KR: 32~72 DIP 중 선택합니다. 저장한 너비는 Edge를 다시 시작하면 적용됩니다.
-  $options:
-  - "32": "32 DIP"
-  - "33": "33 DIP"
-  - "34": "34 DIP"
-  - "35": "35 DIP"
-  - "36": "36 DIP"
-  - "37": "37 DIP"
-  - "38": "38 DIP"
-  - "39": "39 DIP"
-  - "40": "40 DIP"
-  - "41": "41 DIP"
-  - "42": "42 DIP"
-  - "43": "43 DIP"
-  - "44": "44 DIP"
-  - "45": "45 DIP"
-  - "46": "46 DIP"
-  - "47": "47 DIP"
-  - "48": "48 DIP"
-  - "49": "49 DIP"
-  - "50": "50 DIP"
-  - "51": "51 DIP"
-  - "52": "52 DIP"
-  - "53": "53 DIP"
-  - "54": "54 DIP"
-  - "55": "55 DIP"
-  - "56": "56 DIP"
-  - "57": "57 DIP"
-  - "58": "58 DIP"
-  - "59": "59 DIP"
-  - "60": "60 DIP"
-  - "61": "61 DIP"
-  - "62": "62 DIP"
-  - "63": "63 DIP"
-  - "64": "64 DIP"
-  - "65": "65 DIP"
-  - "66": "66 DIP"
-  - "67": "67 DIP"
-  - "68": "68 DIP"
-  - "69": "69 DIP"
-  - "70": "70 DIP"
-  - "71": "71 DIP"
-  - "72": "72 DIP"
-- minimumDragAreaWidth: "42"
+  $description: Enter an integer from 32 to 72 DIP. Restart Edge after saving.
+  $description:ko-KR: 32~72 DIP 범위의 정수를 입력하세요. 저장한 너비는 Edge를 다시 시작하면 적용됩니다.
+- minimumDragAreaWidth: 42
   $name: Minimum drag area width (DIP)
   $name:ko-KR: 최소 드래그 영역 너비 (DIP)
-  $description: "Choose 10–100 DIP and restart Edge. The default (42) restores the native grip: 42 DIP with Touch mode off, 44 DIP with it on."
-  $description:ko-KR: "10~100 DIP 중 선택한 뒤 Edge를 다시 시작하세요. 기본값(42)은 Edge 기본 너비를 복원합니다. 터치 모드를 끄면 42 DIP, 켜면 44 DIP입니다."
-  $options:
-  - "10": "10 DIP"
-  - "11": "11 DIP"
-  - "12": "12 DIP"
-  - "13": "13 DIP"
-  - "14": "14 DIP"
-  - "15": "15 DIP"
-  - "16": "16 DIP"
-  - "17": "17 DIP"
-  - "18": "18 DIP"
-  - "19": "19 DIP"
-  - "20": "20 DIP"
-  - "21": "21 DIP"
-  - "22": "22 DIP"
-  - "23": "23 DIP"
-  - "24": "24 DIP"
-  - "25": "25 DIP"
-  - "26": "26 DIP"
-  - "27": "27 DIP"
-  - "28": "28 DIP"
-  - "29": "29 DIP"
-  - "30": "30 DIP"
-  - "31": "31 DIP"
-  - "32": "32 DIP"
-  - "33": "33 DIP"
-  - "34": "34 DIP"
-  - "35": "35 DIP"
-  - "36": "36 DIP"
-  - "37": "37 DIP"
-  - "38": "38 DIP"
-  - "39": "39 DIP"
-  - "40": "40 DIP"
-  - "41": "41 DIP"
-  - "42": "42 DIP"
-  - "43": "43 DIP"
-  - "44": "44 DIP"
-  - "45": "45 DIP"
-  - "46": "46 DIP"
-  - "47": "47 DIP"
-  - "48": "48 DIP"
-  - "49": "49 DIP"
-  - "50": "50 DIP"
-  - "51": "51 DIP"
-  - "52": "52 DIP"
-  - "53": "53 DIP"
-  - "54": "54 DIP"
-  - "55": "55 DIP"
-  - "56": "56 DIP"
-  - "57": "57 DIP"
-  - "58": "58 DIP"
-  - "59": "59 DIP"
-  - "60": "60 DIP"
-  - "61": "61 DIP"
-  - "62": "62 DIP"
-  - "63": "63 DIP"
-  - "64": "64 DIP"
-  - "65": "65 DIP"
-  - "66": "66 DIP"
-  - "67": "67 DIP"
-  - "68": "68 DIP"
-  - "69": "69 DIP"
-  - "70": "70 DIP"
-  - "71": "71 DIP"
-  - "72": "72 DIP"
-  - "73": "73 DIP"
-  - "74": "74 DIP"
-  - "75": "75 DIP"
-  - "76": "76 DIP"
-  - "77": "77 DIP"
-  - "78": "78 DIP"
-  - "79": "79 DIP"
-  - "80": "80 DIP"
-  - "81": "81 DIP"
-  - "82": "82 DIP"
-  - "83": "83 DIP"
-  - "84": "84 DIP"
-  - "85": "85 DIP"
-  - "86": "86 DIP"
-  - "87": "87 DIP"
-  - "88": "88 DIP"
-  - "89": "89 DIP"
-  - "90": "90 DIP"
-  - "91": "91 DIP"
-  - "92": "92 DIP"
-  - "93": "93 DIP"
-  - "94": "94 DIP"
-  - "95": "95 DIP"
-  - "96": "96 DIP"
-  - "97": "97 DIP"
-  - "98": "98 DIP"
-  - "99": "99 DIP"
-  - "100": "100 DIP"
+  $description: "Enter an integer from 10 to 100 DIP and restart Edge. The default (42) restores the native grip: 42 DIP with Touch mode off, 44 DIP with it on."
+  $description:ko-KR: "10~100 DIP 범위의 정수를 입력한 뒤 Edge를 다시 시작하세요. 기본값(42)은 Edge 기본 너비를 복원합니다. 터치 모드를 끄면 42 DIP, 켜면 44 DIP입니다."
 - touchMode: "edge"
   $name: Edge Touch mode
   $name:ko-KR: Edge 터치 모드
@@ -762,7 +628,20 @@ TouchApi ResolveTouch(const Image& im) {
 
 namespace {
 enum class TouchMode { Follow = 0, On = 1, Off = 2 };
-TouchMode touchMode;
+constexpr int kMinimumWidth = 32;
+constexpr int kOriginalWidth = 72;  // The saved default always bypasses this hook.
+constexpr int kNativeTouchPinnedWidth = 78;
+constexpr int kDefaultDragAreaWidth = 42;
+constexpr int kNativeTouchDragAreaWidth = 44;
+
+struct ModSettings {
+    int pinnedTabWidth = kOriginalWidth;
+    int minimumDragAreaWidth = kDefaultDragAreaWidth;
+    TouchMode touchMode = TouchMode::Follow;
+    int workspaceNameCharacters = kNativeWorkspaceName;
+};
+ModSettings settings;
+
 HANDLE touchStop, touchThread;
 
 TouchMode ReadTouchMode() {
@@ -782,13 +661,6 @@ using GetSizes = TabSizes* (*)(const Byte*, TabSizes*);
 using GetMode = int (*)(const void*);
 GetSizes originalSizes;
 const void* tabVtable;
-constexpr int kMinimumWidth = 32;
-constexpr int kOriginalWidth = 72;  // The saved default always bypasses this hook.
-constexpr int kNativeTouchPinnedWidth = 78;
-int requestedWidth;
-constexpr int kDefaultDragAreaWidth = 42;
-constexpr int kNativeTouchDragAreaWidth = 44;
-int minimumDragAreaWidth;
 struct HandleSize {
     int width, height;
 };
@@ -841,7 +713,6 @@ static_assert(sizeof(WorkspaceLabelText) == 16);
 using GetLabelText = WorkspaceLabelText* (*)(const void*, WorkspaceLabelText*);
 using SetLabelText = void (*)(void*, const WorkspaceLabelText*);
 
-int workspaceNameCharacters = kNativeWorkspaceName;
 const Byte* workspaceButtonVtable;
 uintptr_t workspaceCodeStart, workspaceCodeEnd;
 GetLabelText getWorkspaceLabelText;
@@ -873,7 +744,7 @@ void ApplyWorkspaceNameLimit(const void* button) {
     if (!StartsWithWorkspaceEmoji(emoji)) return;
 
     const auto display = FormatWorkspaceButtonLabel(
-        emoji, full.substr(separator + 1), workspaceNameCharacters);
+        emoji, full.substr(separator + 1), settings.workspaceNameCharacters);
     if (!display || *display == full) return;
 
     // The parent button retains the full tooltip and accessible name.
@@ -969,7 +840,7 @@ DWORD WINAPI ApplyTouchModeThread(void*) {
     auto* image = reinterpret_cast<Byte*>(module);
     // PrefService runs on the browser UI thread. The private message dispatches
     // the setter there without navigating a tab or interacting with controls.
-    TouchRequest request{image, touchMode, RegisterWindowMessageW(L"EdgeTopFrameCustomizer.TouchMode")};
+    TouchRequest request{image, settings.touchMode, RegisterWindowMessageW(L"EdgeTopFrameCustomizer.TouchMode")};
     if (WaitForSingleObject(touchStop, 0) != WAIT_TIMEOUT) return 0;
     if (!request.message || !WindhawkUtils::SetWindowSubclassFromAnyThread(
             window, SetTouchPreference, reinterpret_cast<DWORD_PTR>(&request))) {
@@ -983,7 +854,7 @@ DWORD WINAPI ApplyTouchModeThread(void*) {
 }
 
 void StartTouchWorker() {
-    if (touchMode == TouchMode::Follow) {
+    if (settings.touchMode == TouchMode::Follow) {
         Wh_Log(L"[TouchMode] Native setting.");
         return;
     }
@@ -1029,7 +900,7 @@ TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     if (!table) return sizes;
     auto mode = Field<GetMode>(table, 0x38);
     if (!mode || mode(controller) != 1) return sizes;
-    sizes->pinned = requestedWidth;
+    sizes->pinned = settings.pinnedTabWidth;
     return sizes;
 }
 
@@ -1037,8 +908,9 @@ HandleSize* ReadHandleSize(const void* handle, HandleSize* buffer, const void* a
     HandleSize* size = originalHandleSize(handle, buffer, available);
     if (size == buffer && Field<const void*>(handle, 0) == grabHandleVtable &&
         size->height == 0 && (size->width == kDefaultDragAreaWidth ||
-                              size->width == kNativeTouchDragAreaWidth || size->width < minimumDragAreaWidth)) {
-        size->width = minimumDragAreaWidth;
+                              size->width == kNativeTouchDragAreaWidth ||
+                              size->width < settings.minimumDragAreaWidth)) {
+        size->width = settings.minimumDragAreaWidth;
     }
     return size;
 }
@@ -1059,9 +931,9 @@ bool RegisterTarget(PCWSTR feature, Target target, Function hook, Function& orig
 }
 
 void RegisterLayoutHooks(bool deferred) {
-    const bool pins = requestedWidth != kOriginalWidth;
-    const bool drag = minimumDragAreaWidth != kDefaultDragAreaWidth;
-    const bool workspace = workspaceNameCharacters != kNativeWorkspaceName;
+    const bool pins = settings.pinnedTabWidth != kOriginalWidth;
+    const bool drag = settings.minimumDragAreaWidth != kDefaultDragAreaWidth;
+    const bool workspace = settings.workspaceNameCharacters != kNativeWorkspaceName;
     // Resolve every requested target before any prologue can be hooked.
     const Pins p = pins ? ResolvePins(edge) : Pins{};
     const Target d = drag ? ResolveDrag(edge) : Target{};
@@ -1070,11 +942,13 @@ void RegisterLayoutHooks(bool deferred) {
     if (pins) {
         tabVtable = edge.base + p.sizes.table;
         pinOwner = p.ownerTable ? edge.base + p.ownerTable : nullptr;
-        queued |= RegisterTarget(L"PinnedTabs", p.sizes, ReadTabSizes, originalSizes, requestedWidth);
+        queued |= RegisterTarget(L"PinnedTabs", p.sizes, ReadTabSizes, originalSizes,
+                                 settings.pinnedTabWidth);
     }
     if (drag) {
         grabHandleVtable = edge.base + d.table;
-        queued |= RegisterTarget(L"DragArea", d, ReadHandleSize, originalHandleSize, minimumDragAreaWidth);
+        queued |= RegisterTarget(L"DragArea", d, ReadHandleSize, originalHandleSize,
+                                 settings.minimumDragAreaWidth);
     }
     if (workspace) {
         workspaceButtonVtable = edge.base + w.size.table;
@@ -1082,7 +956,7 @@ void RegisterLayoutHooks(bool deferred) {
         workspaceCodeEnd = workspaceCodeStart + edge.code.size;
         getWorkspaceLabelText = reinterpret_cast<GetLabelText>(const_cast<Byte*>(edge.base) + w.getText);
         queued |= RegisterTarget(L"Workspaces", w.size, ReadWorkspacePreferredSize,
-                                 originalWorkspacePreferredSize, workspaceNameCharacters);
+                                 originalWorkspacePreferredSize, settings.workspaceNameCharacters);
     }
     // Windhawk applies registrations made during Wh_ModInit automatically.
     if (deferred && queued) {
@@ -1095,23 +969,32 @@ void Install(HMODULE module, bool deferred) {
     if (EnsureImage(module)) RegisterLayoutHooks(deferred);
 }
 
-int ReadWidth(PCWSTR setting, int minimum, int maximum, int fallback) {
-    PCWSTR saved = Wh_GetStringSetting(setting);
-    int width = 0;
-    if (!saved || !*saved) {
-        // Earlier versions stored widths as DWORDs.
-        width = Wh_GetIntSetting(setting);
-    } else if (*saved >= L'1' && *saved <= L'9') {
-        for (PCWSTR digit = saved; *digit; ++digit) {
-            if (*digit < L'0' || *digit > L'9' || width > maximum) {
-                width = 0;
-                break;
+int ReadWidth(PCWSTR key, int minimum, int maximum, int fallback) {
+    int width = Wh_GetIntSetting(key);
+    if (width == 0) {
+        // Versions through 0.3.0 also stored decimal strings. Never rewrite them at startup.
+        PCWSTR saved = Wh_GetStringSetting(key);
+        if (saved && *saved >= L'1' && *saved <= L'9') {
+            for (PCWSTR digit = saved; *digit; ++digit) {
+                if (*digit < L'0' || *digit > L'9' || width > maximum) {
+                    width = 0;
+                    break;
+                }
+                width = width * 10 + (*digit - L'0');
             }
-            width = width * 10 + (*digit - L'0');
         }
+        if (saved) Wh_FreeStringSetting(saved);
     }
-    if (saved) Wh_FreeStringSetting(saved);
     return width >= minimum && width <= maximum ? width : fallback;
+}
+
+ModSettings ReadSettings() {
+    return {
+        ReadWidth(L"pinnedTabWidth", kMinimumWidth, kOriginalWidth, kOriginalWidth),
+        ReadWidth(L"minimumDragAreaWidth", 10, 100, kDefaultDragAreaWidth),
+        ReadTouchMode(),
+        ReadWorkspaceNameLimit(),
+    };
 }
 
 DWORD WINAPI WaitForEdge(void*) {
@@ -1138,15 +1021,13 @@ BOOL Wh_ModInit() {
     }
     LocalFree(args);
     if (!browser) return FALSE;
-    touchMode = ReadTouchMode();
-    requestedWidth = ReadWidth(L"pinnedTabWidth", kMinimumWidth, kOriginalWidth, kOriginalWidth);
-    minimumDragAreaWidth = ReadWidth(L"minimumDragAreaWidth", 10, 100, kDefaultDragAreaWidth);
-    workspaceNameCharacters = ReadWorkspaceNameLimit();
-    if (requestedWidth == kOriginalWidth) Wh_Log(L"[PinnedTabs] Native setting.");
-    if (minimumDragAreaWidth == kDefaultDragAreaWidth) Wh_Log(L"[DragArea] Native setting.");
-    if (workspaceNameCharacters == kNativeWorkspaceName) Wh_Log(L"[Workspaces] Native setting.");
-    if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == kDefaultDragAreaWidth &&
-        workspaceNameCharacters == kNativeWorkspaceName) return TRUE;
+    settings = ReadSettings();
+    if (settings.pinnedTabWidth == kOriginalWidth) Wh_Log(L"[PinnedTabs] Native setting.");
+    if (settings.minimumDragAreaWidth == kDefaultDragAreaWidth) Wh_Log(L"[DragArea] Native setting.");
+    if (settings.workspaceNameCharacters == kNativeWorkspaceName) Wh_Log(L"[Workspaces] Native setting.");
+    if (settings.pinnedTabWidth == kOriginalWidth &&
+        settings.minimumDragAreaWidth == kDefaultDragAreaWidth &&
+        settings.workspaceNameCharacters == kNativeWorkspaceName) return TRUE;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
     if (module) {
         Install(module, false);
@@ -1166,9 +1047,9 @@ void Wh_ModAfterInit() {
 
 BOOL Wh_ModSettingsChanged(BOOL* reload) {
     TouchMode saved = ReadTouchMode();
-    if (saved != touchMode) {
+    if (saved != settings.touchMode) {
         StopTouchWorker();
-        touchMode = saved;
+        settings.touchMode = saved;
         StartTouchWorker();
     }
     *reload = FALSE;

@@ -1,5 +1,9 @@
 ﻿# Settings checklist
 
+## 0.4.0
+
+- [ ] **Edge 159.0.* compatibility** — Extend support beyond `159.0.4402.x` while retaining Microsoft signature verification and independent checks for each feature. Validate a second 159.0 build series before release.
+
 ## Horizontal tabs
 
 - [x] **Pinned tab width** — Set the width of each horizontal, non-split pinned tab from 32 to 72 DIP in 1-DIP steps. The default is 72 DIP. [Verified measurements](docs/test-results.md#023-width-only-settings)

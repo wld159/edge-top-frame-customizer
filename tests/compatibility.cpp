@@ -2,6 +2,24 @@
 #define WH_MOD
 #define WH_EDITING
 #include <windhawk_utils.h>
+#include <cassert>
+
+static int pinnedValue, dragValue;
+static PCWSTR oldPinned, oldDrag;
+static int ReadIntStub(PCWSTR key) {
+    if (!wcscmp(key, L"pinnedTabWidth")) return pinnedValue;
+    assert(!wcscmp(key, L"minimumDragAreaWidth"));
+    return dragValue;
+}
+static PCWSTR ReadStringStub(PCWSTR key) {
+    if (!wcscmp(key, L"pinnedTabWidth")) return oldPinned;
+    if (!wcscmp(key, L"minimumDragAreaWidth")) return oldDrag;
+    if (!wcscmp(key, L"touchMode")) return L"off";
+    assert(!wcscmp(key, L"workspaceNameCharacters"));
+    return L"0";
+}
+#define Wh_GetIntSetting ReadIntStub
+#define Wh_GetStringSetting ReadStringStub
 
 static int attempts, failAt, applied;
 static BOOL RegisterStub(void*, void*, void**) { return ++attempts != failAt; }
@@ -9,7 +27,6 @@ static BOOL ApplyStub() { ++applied; return TRUE; }
 #define Wh_SetFunctionHook RegisterStub
 #define Wh_ApplyHookOperations ApplyStub
 #include "../edge-top-frame-customizer.wh.cpp"
-#include <cassert>
 #include <cstdio>
 
 namespace {
@@ -33,10 +50,40 @@ void TestPolicy() {
         assert(id.classify() == Policy::Mismatch);
         id.signedByMicrosoft = true;
         ++id.branch;
+        id.patch = build.patch;
         assert(id.classify() == Policy::Unsupported);
         --id.branch;
+        id.minor = 1;
+        assert(id.classify() == Policy::Unsupported);
+        id.minor = 0;
+        id.major = 160;
+        assert(id.classify() == Policy::Unsupported);
+        id.major = build.major;
         id.machine = IMAGE_FILE_MACHINE_ARM64;
         assert(id.classify() == Policy::Unsupported);
+    }
+}
+
+void TestSettings() {
+    auto check = [](int pinned, int drag) {
+        auto result = ReadSettings();
+        assert(result.pinnedTabWidth == pinned && result.minimumDragAreaWidth == drag);
+        assert(result.touchMode == TouchMode::Off && result.workspaceNameCharacters == 0);
+    };
+    check(72, 42);
+    oldPinned = L"60";
+    oldDrag = L"15";
+    check(60, 15);
+    for (int value = -1; value <= 101; ++value) {
+        if (!value) continue;
+        pinnedValue = dragValue = value;
+        check(value >= 32 && value <= 72 ? value : 72,
+              value >= 10 && value <= 100 ? value : 42);
+    }
+    pinnedValue = dragValue = 0;
+    for (PCWSTR invalid : {L"", L"0", L"060", L" 60", L"60x", L"999999999999"}) {
+        oldPinned = oldDrag = invalid;
+        check(72, 42);
     }
 }
 
@@ -87,7 +134,7 @@ void TestTabSizes(Layout layout) {
         return out;
     };
     for (int width : {32, 40, 52, 60, 72}) {
-        requestedWidth = width;
+        settings.pinnedTabWidth = width;
         for (int flags = 0; flags < 32; ++flags) {
             mode = flags & 1 ? 2 : 1;
             owner[0x558 + 0x168] = !(flags & 2);
@@ -109,7 +156,7 @@ void TestDrag() {
     grabHandleVtable = &grabHandleVtable;
     originalHandleSize = [](const void*, HandleSize* out, const void*) { return out; };
     for (int width : {10, 15, 100}) {
-        minimumDragAreaWidth = width;
+        settings.minimumDragAreaWidth = width;
         for (int native : {42, 44}) {
             HandleSize size{native, 0};
             ReadHandleSize(&grabHandleVtable, &size, nullptr);
@@ -141,7 +188,7 @@ void TestWorkspace(Layout layout) {
     };
     const char16_t* expected[] = {u"🇰🇷", u"🇰🇷 한", u"🇰🇷 한글"};
     for (int i = 0; i < 3; ++i) {
-        workspaceNameCharacters = i;
+        settings.workspaceNameCharacters = i;
         display = u"🇰🇷 한글 qA";
         ApplyWorkspaceNameLimit(button);
         assert(display == expected[i]);
@@ -168,15 +215,15 @@ void TestIsolation(PCWSTR path) {
     auto workspace = ResolveWorkspace(im);
     assert(pins.sizes && drag && workspace.size && ResolveTouch(im));
     edge = im;
-    requestedWidth = 72;
-    minimumDragAreaWidth = 42;
-    workspaceNameCharacters = kNativeWorkspaceName;
+    settings.pinnedTabWidth = 72;
+    settings.minimumDragAreaWidth = 42;
+    settings.workspaceNameCharacters = kNativeWorkspaceName;
     attempts = applied = 0;
     RegisterLayoutHooks(true);
     assert(!attempts && !applied);
-    requestedWidth = 60;
-    minimumDragAreaWidth = 15;
-    workspaceNameCharacters = 0;
+    settings.pinnedTabWidth = 60;
+    settings.minimumDragAreaWidth = 15;
+    settings.workspaceNameCharacters = 0;
     for (failAt = 0; failAt <= 3; ++failAt) {
         attempts = applied = 0;
         RegisterLayoutHooks(failAt != 0);
@@ -206,6 +253,7 @@ void TestIsolation(PCWSTR path) {
 
 int wmain(int argc, wchar_t** argv) {
     TestPolicy();
+    TestSettings();
     TestAmbiguity();
     for (auto layout : {layout158, layout159}) {
         TestTabSizes(layout);

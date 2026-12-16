@@ -5,7 +5,7 @@
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
 // @description     Customize Workspaces labels, pinned tab width, drag areas and Touch mode on supported Edge 158/159 x64 builds.
 // @description:ko-KR 지원되는 Edge 158/159 x64에서 Workspace 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
-// @version         0.3.1
+// @version         0.4.0
 // @include         msedge.exe
 // @architecture    x86-64
 // @compilerOptions -lbcrypt -lshell32 -lcomctl32 -licu -lversion -lwintrust -lcrypt32
@@ -15,7 +15,7 @@
 /*
 On compatible Edge x64 builds, Touch mode changes the tab row
 and toolbar together through Edge's native browser preference.
-Each feature checks its own layout on Edge 158.0.4370.x and 159.0.4402.x.
+Each feature checks its own layout on Edge 158.0.4370.x and 159.0.x.x.
 See Windhawk logs for unsupported layouts. Other families keep native behavior.
 Restart Edge after changing pinned tab width or minimum drag area width.
 Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
@@ -172,10 +172,10 @@ constexpr Build builds[] = {
 
 struct Layout {
     WORD major;
-    DWORD style, alternateData, label;
+    DWORD style, label;
 };
-constexpr Layout layout158{158, 0x910, 0xe50, 0x568};
-constexpr Layout layout159{159, 0x908, 0xe38, 0x560};
+constexpr Layout layout158{158, 0x910, 0x568};
+constexpr Layout layout159{159, 0x908, 0x560};
 constexpr DWORD kPreferredSizeSlot = 0x2b0;
 constexpr DWORD kLabelSetTextSlot = 0x3a0;
 
@@ -242,7 +242,7 @@ bool Hash(const void* bytes, DWORD length, char (&hex)[65]) {
     return true;
 }
 
-enum class Policy { Unsupported, Mismatch, Legacy, Exact, Patch };
+enum class Policy { Unsupported, Mismatch, Legacy, Exact, Patch, Family };
 struct Identity {
     WORD major{}, minor{}, branch{}, patch{}, machine{};
     DWORD timestamp{}, imageSize{}, fileSize{};
@@ -252,14 +252,18 @@ struct Identity {
     Policy classify() const {
         if (machine != IMAGE_FILE_MACHINE_AMD64 || minor != 0) return Policy::Unsupported;
         if (!signedByMicrosoft || !sha256[0]) return Policy::Mismatch;
+        Policy fallback = major == 159 ? Policy::Family : Policy::Unsupported;
         for (const auto& b : builds) {
             if (major != b.major || branch != b.branch) continue;
-            if (patch != b.patch) return Policy::Patch;
+            if (patch != b.patch) {
+                fallback = Policy::Patch;
+                continue;
+            }
             if (timestamp != b.timestamp || imageSize != b.imageSize ||
                 fileSize != b.fileSize || strcmp(sha256, b.sha256)) return Policy::Mismatch;
             return major == 158 ? Policy::Legacy : Policy::Exact;
         }
-        return Policy::Unsupported;
+        return fallback;
     }
 };
 
@@ -400,19 +404,27 @@ struct Image {
         return readOnly.contains(pos, text.size() + 1) &&
                !memcmp(base + pos, text.data(), text.size() + 1);
     }
-    DWORD unique(const Pattern& pattern, DWORD length = 0, DWORD offset = 0) const {
+    // Count both compiler variants together. Two matches must block the feature.
+    DWORD unique(const Pattern& pattern, DWORD length = 0, DWORD offset = 0,
+                 const Pattern* alternate = nullptr) const {
         if (!length) length = pattern.size;
         if (offset > length || pattern.size > length - offset) return 0;
         DWORD found = 0;
         for (size_t n = 0; n < count; ++n) {
             auto& e = entries[n];
-            if (e.EndAddress - e.BeginAddress != length ||
-                !code.contains(e.BeginAddress, length) || !match(e.BeginAddress + offset, pattern))
-                continue;
+            DWORD span = e.EndAddress - e.BeginAddress;
+            bool primary = span == length;
+            bool variant = alternate && span == offset + alternate->size;
+            if ((!primary && !variant) || !code.contains(e.BeginAddress, span)) continue;
+            DWORD pos = e.BeginAddress + offset;
+            if (!(primary && match(pos, pattern)) && !(variant && match(pos, *alternate))) continue;
             if (found) return 0;
-            found = e.BeginAddress + offset;
+            found = pos;
         }
         return found;
+    }
+    DWORD uniqueSize(const Pattern& primary, const Pattern& early159) const {
+        return unique(primary, 0, 0, policy == Policy::Family ? &early159 : nullptr);
     }
     DWORD tableFor(DWORD function, DWORD offset) const {
         if (!function) return 0;
@@ -437,6 +449,10 @@ constexpr Pattern kTab158 =
 constexpr Pattern kTab159 =
     "56574883ec284889d64889cf488b8908090000488b01488b4008ff15?84c00f85?e8?84c0740de8?84c0"
     "0f84?4889f94889f24883c4285f5ee9?";
+// Earlier 159 builds call the same metrics routine and return its output buffer.
+constexpr Pattern kTab159Call =
+    "56574883ec284889d64889cf488b8908090000488b01488b4008ff15?84c00f85?e8?84c0740de8?84c0"
+    "0f84?4889f94889f2e8?4889f04883c4285f5ec3";
 constexpr Pattern kMetrics158 =
     "56574883ec284889d64889cf488b8110090000488b48088a9760030000e8?8906488b8710090000"
     "488b48088a9760030000e8?894604488b8710090000488b4808e8?894608488b8710090000488b4808"
@@ -452,6 +468,8 @@ constexpr Pattern kData158 =
     "4889c84883b9500e0000000f85?b9580500004801c8c3";
 constexpr Pattern kData159 =
     "4889c84883b9380e0000000f85?b9580500004801c8c3";
+constexpr Pattern kData159Early =
+    "4889c84883b9400e0000000f85?b9580500004801c8c3";
 constexpr Pattern kFlag =
     "41574156565755534883ec384489c74889d64889cb488b05?4831e04889442430488b01488b4038ff15?"
     "80b868010000010f84?488b4424304831e0488b0d?4839c10f85?4883c4385b5d5f5e415e415fc3";
@@ -465,6 +483,9 @@ constexpr Pattern kSpace158 =
 constexpr Pattern kSpace159 =
     "565755534883ec384889d64889cf488b05?4831e0488944243048c70200000000e8?80bfb208000001"
     "0f84?80bfb1080000010f84?488b4424304831e0488b0d?4839c10f85?4889f04883c4385b5d5f5ec3";
+constexpr Pattern kSpace159Early =
+    "565755534883ec384889d64889cf488b05?4831e0488944243048c70200000000e8?80bfb108000001"
+    "0f84?488b4424304831e0488b0d?4839c10f85?4889f04883c4385b5d5f5ec3";
 constexpr Pattern kReadLabel158 =
     "5657534883ec404489c74889d34889ce488b05?4831e04889442438488b8970050000488b01"
     "488b8098000000b201ff15?488b8e70050000488b01488b80b00000004889da4189f8ff15?"
@@ -499,6 +520,7 @@ constexpr Pattern kSetInt =
 struct Pins {
     Target sizes;
     DWORD ownerTable = 0;
+    DWORD alternateData = 0;
 };
 struct Workspace {
     Target size;
@@ -521,14 +543,13 @@ Pins ResolvePins(const Image& im) {
         if (!found) return {};
         if (!im.hash(fn, 83, "4d1ff0a0ab3ee52214e9ea89f292deca74ad8677111f7d1b38663fd4f124afa9"))
             return {};
-        return {{fn, im.tableFor(fn, 0x398)}, 0};
+        return {{fn, im.tableFor(fn, 0x398)}, 0, 0xe50};
     }
     const bool newer = im.layout.major == 159;
-    DWORD fn = im.unique(newer ? kTab159 : kTab158);
+    DWORD fn = im.uniqueSize(newer ? kTab159 : kTab158, kTab159Call);
     if (!fn) return {};
-    // The last call (158) or tail jump (159) must compute the four fields
-    // in order and read the same style and split state as the hook.
-    DWORD metrics = im.relative(fn + (newer ? 75 : 69));
+    // Both the call and tail jump must lead to the same four-field calculation.
+    DWORD metrics = im.relative(fn + (im.match(fn, kTab159) ? 75 : 69));
     if (!im.match(metrics, newer ? kMetrics159 : kMetrics158)) return {};
     DWORD table = im.tableFor(fn, 0x398);
     DWORD destructor = im.unique(kOwner, 520);
@@ -536,9 +557,12 @@ Pins ResolvePins(const Image& im) {
     // The owner and its +0x18 tab view are initialized together. Require
     // the primary data accessor, pinned flag test and style mode query too.
     DWORD owner = im.relative(destructor + 61);
-    if (!im.match(im.slot(owner, 0x38), newer ? kData159 : kData158) ||
-        !im.unique(kFlag) || !im.unique(kMode)) return {};
-    return {{fn, table}, owner};
+    DWORD accessor = im.slot(owner, 0x38);
+    if (!im.match(accessor, newer ? kData159 : kData158) &&
+        !(im.policy == Policy::Family && im.match(accessor, kData159Early))) return {};
+    if (!im.unique(kFlag) || !im.unique(kMode)) return {};
+    // Read the field displacement only from a fully matched accessor.
+    return {{fn, table}, owner, Field<DWORD>(im.base, accessor + 6)};
 }
 
 Target ResolveDrag(const Image& im) {
@@ -554,8 +578,11 @@ Target ResolveDrag(const Image& im) {
     DWORD destructor = im.slot(table, 0x48);
     if (!table || !im.match(destructor, "56574883ec2889d74889ce488d05?488901") ||
         im.relative(destructor + 14) != table ||
-        !im.match(fn + 252, "488d05?488d7c2430") ||
-        !im.name(im.relative(fn + 255), "FrameGrabHandle")) return {};
+        !im.match(destructor + 79, "488d05?488981d8000000")) return {};
+    // The metadata getter can move independently of the size method.
+    DWORD meta = im.slot(im.relative(destructor + 82), 0x20);
+    if (!meta || !im.match(meta + 124, "488d05?488d7c2430") ||
+        !im.name(im.relative(meta + 127), "FrameGrabHandle")) return {};
     return {fn, table};
 }
 
@@ -565,7 +592,7 @@ Workspace ResolveWorkspace(const Image& im) {
         return {{0x313c520, 0x1258a9e8}, 0xff2f1e};
     }
     const bool newer = im.layout.major == 159;
-    DWORD fn = im.unique(newer ? kSpace159 : kSpace158);
+    DWORD fn = im.uniqueSize(newer ? kSpace159 : kSpace158, kSpace159Early);
     DWORD table = im.tableFor(fn, kPreferredSizeSlot);
     DWORD destructor = im.slot(table, 0x48);
     if (!table || !im.match(destructor, "56574883ec2889d74889cee8?") ||
@@ -599,6 +626,8 @@ TouchApi ResolveTouch(const Image& im) {
     DWORD key = im.relative(observer + 7);
     DWORD get = im.relative(observer + 28);
     if (!im.name(key, "browser.touch_mode") || !im.match(get, kGetInt)) return {};
+    // The two verified stack slots have identical key and call offsets.
+    static_assert(kTouch158.size == kTouch159.size);
     const auto& pattern = im.layout.major == 159 ? kTouch159 : kTouch158;
     DWORD handler = 0;
     for (size_t n = 0; n < im.count; ++n) {
@@ -606,8 +635,10 @@ TouchApi ResolveTouch(const Image& im) {
         DWORD length = e.EndAddress - e.BeginAddress;
         if (length < 10000 || !im.code.contains(e.BeginAddress, length)) continue;
         for (DWORD p = e.BeginAddress; p <= e.EndAddress - pattern.size; ++p) {
-            if (im.base[p] != 0x48 || !pattern.matches(im.base + p) ||
-                im.relative(p + 31) != key) continue;
+            if (im.base[p] != 0x48) continue;
+            if (!pattern.matches(im.base + p) &&
+                !(im.policy == Policy::Family && kTouch158.matches(im.base + p))) continue;
+            if (im.relative(p + 31) != key) continue;
             if (handler) return {};
             handler = p;
         }
@@ -673,6 +704,7 @@ HANDLE setupThread;
 Image edge;
 INIT_ONCE imageOnce = INIT_ONCE_STATIC_INIT;
 const void* pinOwner;
+DWORD pinAlternateData;
 TouchApi touchApi;
 
 BOOL CALLBACK InspectOnce(PINIT_ONCE, void* module, void**) {
@@ -696,7 +728,7 @@ BOOL CALLBACK InspectOnce(PINIT_ONCE, void* module, void**) {
     }
     edge = image;
     Wh_Log(L"[Compatibility] %s", edge.policy == Policy::Patch ? L"Same-family patch" :
-           L"Exact build");
+           edge.policy == Policy::Family ? L"Same-family build" : L"Exact build");
     return TRUE;
 }
 
@@ -886,7 +918,7 @@ TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     // Only the observed primary representation is supported.
     const Byte* owner = tab - 0x18;
     if ((pinOwner && Field<const void*>(owner, 0) != pinOwner) ||
-        Field<const void*>(owner, edge.layout.alternateData) || owner[0x558 + 0x168] != 1)
+        Field<const void*>(owner, pinAlternateData) || owner[0x558 + 0x168] != 1)
         return sizes;
 
     const auto* style = Field<const Byte*>(tab, edge.layout.style);
@@ -942,6 +974,7 @@ void RegisterLayoutHooks(bool deferred) {
     if (pins) {
         tabVtable = edge.base + p.sizes.table;
         pinOwner = p.ownerTable ? edge.base + p.ownerTable : nullptr;
+        pinAlternateData = p.alternateData;
         queued |= RegisterTarget(L"PinnedTabs", p.sizes, ReadTabSizes, originalSizes,
                                  settings.pinnedTabWidth);
     }

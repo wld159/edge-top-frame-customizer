@@ -1,18 +1,28 @@
 ﻿# Compatibility
 
-## 0.3.1 compatibility checks
+## 0.4.0 compatibility checks
 
 The mod runs in the x64 Edge browser process. It checks the file attached to the loaded module once and shares the result between layout hooks and Touch mode. A full version match requires the recorded file size, PE timestamp, image size and SHA-256. Every build must pass the local Windows signature check with the Microsoft Corporation publisher and Microsoft Code Signing PCA 2024 issuer. A signing-chain change requires review. No symbol or pattern download is needed.
 
 | Edge x64 | Policy | Evidence |
 | --- | --- | --- |
-| `158.0.4370.45` | Legacy exact build | Original [0.2.x measurements](test-results.md) and [Workspace tests](workspaces-windhawk.md). The original DLL was unavailable for the 0.3.1 rerun. |
+| `158.0.4370.45` | Legacy exact build | Original [0.2.x measurements](test-results.md) and [Workspace tests](workspaces-windhawk.md). The original DLL was unavailable for the 0.4.0 rerun. |
 | `158.0.4370.61` | Same-family patch | All four static checks passed. |
+| `159.0.4378.0` (Dev) | Same-family build | All four static checks passed. |
+| `159.0.4393.0` (Dev) | Same-family build | All four static checks passed. |
 | `159.0.4402.55` | Exact build | All four static checks passed. |
 | Other `158.0.4370.x` or `159.0.4402.x` | Same-family patch | Each requested feature needs a unique structural match. No other patch was tested. |
+| Other `159.0.x.x` | Same-family build | Check each feature independently, even when the third version number changes. |
 | Other version families | Unsupported | Leave the browser at its native settings. |
 
-The scanner uses x64 unwind records, class metadata and virtual method tables. In a pattern, `?` spans one four-byte relative displacement. The tab check follows the metrics calculation, verifies the owner and data accessor, and checks the split, pin and mode layouts. The drag check requires the dedicated `FrameGrabHandle` size method. The Workspace check follows the `SpaceworkButton` metadata and child text access. Touch mode requires the read and write paths for the same `browser.touch_mode` key. Pattern checks reduce the risk of calling a changed interface but cannot prove behavior on a new patch.
+A known version with mismatched file identifiers is blocked before any feature checks. The inspector reports `same-family-patch` for a new patch of a registered build series and `same-family-build` for another 159.0 series. The latter policy does not extend to 159.1 or 160.
+
+The scanner uses x64 unwind records, class metadata and virtual method tables. In a pattern, `?` spans one four-byte relative displacement. The two Dev builds exposed several differences within 159.0.
+
+- **Pinned tabs** — Both Dev builds call the metrics routine where 4402 uses a tail jump. Both paths require the same four-field calculation and checks for the owner, split state, pin flag and style mode. The alternate storage field differs on 4378. Its offset comes from the validated data accessor.
+- **Drag area** — The `FrameGrabHandle` metadata getter moved relative to the size method on 4393. The scanner follows the class metadata table to verify the name.
+- **Workspaces** — The 4378 size method tests one state flag. The later variant tests two. Both require the `SpaceworkButton` metadata, child text getter and label setter.
+- **Touch mode** — The 4378 handler uses a different local stack slot. Both layouts require a unique handler for the same `browser.touch_mode` key and validated read and write paths.
 
 A disabled feature keeps its saved setting. A missing or ambiguous layout blocks only that feature. Windhawk logs distinguish the shared identity check, individual registration results and deferred application. A registered hook still needs a UI check. Selecting the native Touch mode option leaves the existing Edge preference in place.
 
@@ -30,7 +40,9 @@ The script builds a temporary helper and maps each DLL without executing it. `Lo
 
 ### Validation on Windows 11 with Windhawk 1.7.3
 
-The offline tests ran the distribution resolver on both installed DLLs. Removing each of four candidate records from a private copy of the unwind table blocked exactly that feature in all eight cases. Synthetic hook tests covered horizontal pinned tabs, regular, vertical and split exclusions, alternate storage, drag widths and Korean Workspace labels. The standalone formatter tests cover Unicode graphemes. Settings tests cover integer bounds, default fallback, legacy strings and precedence of integer values.
+The offline tests used two installed DLLs and two DLLs extracted from x64 Edge Dev installers without running them. Both installer signatures were valid and their SHA-256 hashes matched the WinGet manifests for [159.0.4378.0](https://github.com/microsoft/winget-pkgs/blob/master/manifests/m/Microsoft/Edge/Dev/159.0.4378.0/Microsoft.Edge.Dev.installer.yaml) and [159.0.4393.0](https://github.com/microsoft/winget-pkgs/blob/master/manifests/m/Microsoft/Edge/Dev/159.0.4393.0/Microsoft.Edge.Dev.installer.yaml).
+
+Removing one candidate record at a time from a private copy of each DLL's unwind table blocked exactly that feature in all 16 cases. The policy tests also covered invalid signatures, missing hashes, known-version mismatches, unsupported versions and ARM64. A synthetic test rejected simultaneous matches for both size variants. Synthetic hook tests covered horizontal pinned tabs, regular, vertical and split exclusions, alternate storage, drag widths and Korean Workspace labels. The standalone formatter tests cover Unicode graphemes. Settings tests cover integer bounds, default fallback, legacy strings and precedence of integer values. The following command requires the local test sources, which Git ignores. The inspector above works from a clean checkout.
 
 ```powershell
 $clang = "$env:ProgramFiles\Windhawk\Compiler\bin\clang++.exe"
@@ -39,11 +51,11 @@ $test = Join-Path $env:TEMP 'edge-compatibility-test.exe'
     -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000008 -D_WIN32_IE=0x0A00 `
     tests/compatibility.cpp -lversion -lwintrust -lcrypt32 -lbcrypt -licu -lcomctl32 -lshell32 -o $test
 if ($LASTEXITCODE) { throw 'Build failed' }
-# Supply one or both locally available test binaries. Omit paths for synthetic tests only.
+# Supply paths to any of the four tested DLLs. Omit paths for synthetic tests only.
 & $test "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\159.0.4402.55\msedge.dll"
 ```
 
-Separate Edge profiles used local fixture pages and the native preference values 2 (Off) and 1 (On). UI Automation measured these **unmodified** layouts on 158.0.4370.61 and 159.0.4402.55 at 100% scaling. The grip was measured separately with 28 tabs.
+Earlier baseline tests in separate Edge profiles used local fixture pages and the native preference values 2 (Off) and 1 (On). UI Automation measured these **unmodified** layouts on 158.0.4370.61 and 159.0.4402.55 at 100% scaling. The grip was measured separately with 28 tabs.
 
 | Touch mode | Pinned tab | Regular tab | Minimum grip | Tab row | Toolbar |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -52,7 +64,7 @@ Separate Edge profiles used local fixture pages and the native preference values
 
 On 159, pinning a tab through its context menu also produced 108/117 px at 150% and 144/156 px at 200% (Off/On). The saved default of 72 leaves both layouts native.
 
-The session could not create an isolated Windhawk registration. The 0.3.1 hooks were not exercised in a live browser. Before release, verify 60 DIP pins and a 15 DIP grip with a real drag, emoji-only display with full tooltip and accessible name, changes to Touch mode and persistence after restart. Repeat the default and boundary settings, combinations, resizing, vertical and split exclusions, delayed loading and restoration after disabling the mod in a disposable profile.
+Live verification of the 0.4.0 hooks requires a separate Windhawk registration, which was unavailable during testing. Before release, verify 60 DIP pins and a 15 DIP grip with a real drag, emoji-only display with full tooltip and accessible name, changes to Touch mode and persistence after restart. Repeat the default and boundary settings, combinations, resizing, vertical and split exclusions, delayed loading and restoration after disabling the mod in a disposable profile.
 
 ## Historical Edge 158 scope
 

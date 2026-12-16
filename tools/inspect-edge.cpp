@@ -19,6 +19,7 @@ int wmain(int argc, wchar_t** argv) {
     const char* status = policy == Policy::Unsupported ? "unsupported-family-or-machine" :
                          policy == Policy::Mismatch ? "identity-mismatch" :
                          !ready ? "invalid-image" :
+                         policy == Policy::Family ? "same-family-build" :
                          policy == Policy::Patch ? "same-family-patch" : "exact";
     auto result = [ready](bool pass) {
         return !ready ? "blocked" : pass ? "matched" : "recheck";

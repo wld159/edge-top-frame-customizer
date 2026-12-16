@@ -1,13 +1,13 @@
 ﻿# Edge Top Frame Customizer
 
-Choose Edge Touch mode, shorten Workspaces labels, adjust pinned tab width and reserve space to drag the window from the horizontal tab strip. Version **0.3.1** checks each feature separately on Windows x64 with Edge **158.0.4370.x** or **159.0.4402.x**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
+Choose Edge Touch mode, shorten Workspaces labels, adjust pinned tab width and reserve space to drag the window from the horizontal tab strip. Version **0.4.0** checks each feature separately on Windows x64 with Edge **158.0.4370.x** or **159.0.x.x**. Choose **32–72 DIP** per pinned tab and **10–100 DIP** for the drag area. A DIP is a device-independent pixel. [Compatibility and Microsoft references](docs/compatibility.md) | [Settings checklist](TODO.md)
 
 ## After an Edge update
 
-The 0.3.1 resolver matched all four features on Edge 158.0.4370.61 and 159.0.4402.55. Native layout measurements and offline tests are available in the [compatibility report](docs/compatibility.md). Live 0.3.1 hook verification is pending. Earlier screenshots and applied measurements below use 158.0.4370.45.
+All four features passed [offline checks](docs/compatibility.md) on Edge 158.0.4370.61 and 159.0.4402.55, and on Edge Dev 159.0.4378.0 and 159.0.4393.0. Live verification of the 0.4.0 hooks is pending. Earlier screenshots and applied measurements below use 158.0.4370.45.
 
 - When upgrading the mod, replace the local mod source, compile and restart Edge. The mod reads older decimal width strings when an integer is unavailable. Check the values in Windhawk after upgrading and save them as integers.
-- A patch in a known family can use each feature that passes its structural checks. Unknown families keep Edge's native behavior.
+- On Edge 159.0, a change in the third or fourth version number triggers per-feature checks. Only features with a unique match can run. Edge 158 remains limited to 158.0.4370.x. Other families keep Edge's native behavior.
 - To check an update, run [Test-EdgeCompatibility.ps1](tools/Test-EdgeCompatibility.ps1) from 64-bit PowerShell. Add `-Json` for a machine-readable report. Check Windhawk logs for runtime registration errors.
 
 ## Which part of Edge changes?

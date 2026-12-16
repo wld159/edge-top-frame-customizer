@@ -2,7 +2,8 @@
 
 ## 0.4.0
 
-- [ ] **Edge 159.0.* compatibility** — Extend support beyond `159.0.4402.x` while retaining Microsoft signature verification and independent checks for each feature. Validate a second 159.0 build series before release.
+- [x] **Edge 159.0.x.x compatibility** — Check Microsoft signatures and validate each feature independently across build series. [Offline checks](docs/compatibility.md) passed on 4378, 4393 and 4402.
+- [ ] **Live verification** — Confirm the 0.4.0 hooks in an isolated Edge profile with a separate Windhawk registration.
 
 ## Horizontal tabs
 

@@ -13,7 +13,8 @@ $ErrorActionPreference = 'Stop'
 $modPath = 'SOFTWARE\Windhawk\Engine\Mods\local@edge-top-frame-customizer'
 $registry = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
 $scriptPath = $PSCommandPath
-$dragVersions = @('0.2.5', '0.2.6', '0.2.7', '0.3.0', '0.3.1')
+$integerWidthVersions = @('0.3.1', '0.4.0')
+$dragVersions = @('0.2.5', '0.2.6', '0.2.7', '0.3.0') + $integerWidthVersions
 
 $useKorean = [Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'ko'
 
@@ -52,7 +53,7 @@ function Set-SavedWidth([int]$width, [switch]$DragArea) {
         if (!$settings) { throw (Get-Text 'The Windhawk settings could not be found.' 'Windhawk 설정을 찾을 수 없습니다.') }
         $name = if ($DragArea) { 'minimumDragAreaWidth' } else { 'pinnedTabWidth' }
         try {
-            if ($version -eq '0.3.1') { $settings.SetValue($name, $width, 'DWord') }
+            if ($version -in $integerWidthVersions) { $settings.SetValue($name, $width, 'DWord') }
             else { $settings.SetValue($name, [string]$width, 'String') }
         } finally { $settings.Dispose() }
         $seconds = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() -band 0x7fffffff

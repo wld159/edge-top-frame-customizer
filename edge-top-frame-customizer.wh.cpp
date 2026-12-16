@@ -3,18 +3,20 @@
 // @id              edge-top-frame-customizer
 // @name            Edge Top Frame Customizer
 // @name:ko-KR      Edge 상단 프레임 사용자 지정
-// @description     Customize Workspaces labels, pinned tab width, drag areas and Touch mode on the verified Edge 158 x64 build.
-// @description:ko-KR 검증된 Edge 158 x64에서 Workspace 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
-// @version         0.2.7
+// @description     Customize Workspaces labels, pinned tab width, drag areas and Touch mode on supported Edge 158/159 x64 builds.
+// @description:ko-KR 지원되는 Edge 158/159 x64에서 Workspace 라벨, 가로 고정 탭 너비, 최소 드래그 영역 너비와 터치 모드를 조정합니다.
+// @version         0.3.0
 // @include         msedge.exe
 // @architecture    x86-64
-// @compilerOptions -lbcrypt -lshell32 -lcomctl32 -licu
+// @compilerOptions -lbcrypt -lshell32 -lcomctl32 -licu -lversion -lwintrust -lcrypt32
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
 /*
-On the verified x64 Edge 158.0.4370.45 build, Touch mode changes the tab row
+On compatible Edge x64 builds, Touch mode changes the tab row
 and toolbar together through Edge's native browser preference.
+Each feature checks its own layout on Edge 158.0.4370.x and 159.0.4402.x.
+See Windhawk logs for unsupported layouts. Other families keep native behavior.
 Restart Edge after changing pinned tab width or minimum drag area width.
 Choose 72 DIP for native pinned tabs and 42 DIP for the native drag area.
 Choose 0, 1 or 2 Workspaces name characters after the emoji, then restart Edge.
@@ -207,6 +209,7 @@ Use Edge's label to restore the native display after restarting.
 #include <string>
 #include <string_view>
 
+#ifndef EDGE_INSPECTOR
 // Windows exports this ICU subset from icu.dll. Declare the C ABI here so the
 // mod builds with Windhawk's bundled compiler without a Windows SDK include path.
 extern "C" {
@@ -268,13 +271,493 @@ int WorkspaceNameLimit(std::wstring_view value) {
     return value.front() - L'0';
 }
 }  // namespace
+#endif  // EDGE_INSPECTOR
 
 #ifndef WORKSPACE_LABEL_FORMATTER_TEST
-#include <windhawk_api.h>
+#include <windows.h>
 #include <bcrypt.h>
-#include <shellapi.h>
+#include <wintrust.h>
+#include <softpub.h>
+#include <wincrypt.h>
 #include <cstring>
 
+namespace {
+using Byte = unsigned char;
+
+// The same resolver runs in the mod and in the offline inspector. All internal
+// addresses are RVAs until their section and the relevant ABI have been checked.
+template<typename T> T Field(const void* object, size_t offset) {
+    T result;
+    memcpy(&result, static_cast<const Byte*>(object) + offset, sizeof(result));
+    return result;
+}
+
+struct Build {
+    WORD major, branch, patch;
+    DWORD timestamp, imageSize, fileSize;
+    const char* sha256;
+};
+constexpr Build builds[] = {
+    {158, 4370, 45, 0x6b06b3a2, 0x17160000, 385818440,
+     "3044a78c1082a84842adc9ce5e6976653b78de79feae08293cf9a2b800b36934"},
+    {159, 4402, 55, 0x6b199f09, 0x16eb2000, 383015752,
+     "3d6afd3cf1f3aca01482162a7bca5bb1abb258f7163264fc6f3ed4eb10695186"},
+};
+
+struct Layout {
+    WORD major;
+    DWORD style, alternateData, label;
+};
+constexpr Layout layout158{158, 0x910, 0xe50, 0x568};
+constexpr Layout layout159{159, 0x908, 0xe38, 0x560};
+constexpr DWORD kPreferredSizeSlot = 0x2b0;
+constexpr DWORD kLabelSetTextSlot = 0x3a0;
+
+struct Section {
+    DWORD start = 0, size = 0;
+    bool contains(DWORD pos, size_t n) const {
+        return pos >= start && n <= size && pos - start <= size - n;
+    }
+};
+struct Target {
+    DWORD function = 0, table = 0;
+    explicit operator bool() const { return function != 0 && table != 0; }
+};
+struct TouchApi {
+    DWORD browser = 0, get = 0, set = 0;
+    explicit operator bool() const { return browser && get && set; }
+};
+
+bool Hash(const void* bytes, DWORD length, char (&hex)[65]);
+
+bool MicrosoftSigned(PCWSTR path, HANDLE file) {
+    WINTRUST_FILE_INFO info{};
+    info.cbStruct = sizeof(info);
+    info.pcwszFilePath = path;
+    info.hFile = file;
+    WINTRUST_DATA trust{};
+    trust.cbStruct = sizeof(trust);
+    trust.dwUIChoice = WTD_UI_NONE;
+    trust.dwUnionChoice = WTD_CHOICE_FILE;
+    trust.pFile = &info;
+    trust.dwStateAction = WTD_STATEACTION_VERIFY;
+    trust.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL;
+    GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    bool valid = false;
+    if (WinVerifyTrust(static_cast<HWND>(INVALID_HANDLE_VALUE), &action, &trust) == ERROR_SUCCESS) {
+        auto* data = WTHelperProvDataFromStateData(trust.hWVTStateData);
+        auto* signer = data ? WTHelperGetProvSignerFromChain(data, 0, FALSE, 0) : nullptr;
+        // Pin the issuing Microsoft Code Signing PCA 2024 in the verified
+        // chain. Renewed leaf certificates can still be accepted.
+        wchar_t publisher[128]{};
+        char issuerHash[65];
+        auto* issuer = signer && signer->csCertChain >= 2 ? signer->pasCertChain[1].pCert : nullptr;
+        valid = issuer && Hash(issuer->pbCertEncoded, issuer->cbCertEncoded, issuerHash) &&
+            !strcmp(issuerHash, "3dadfaf812dd1bbaef45834ccbd188f3cd97139e2ed1aca69c2dd63082142f8f") &&
+            CertGetNameStringW(signer->pasCertChain[0].pCert, CERT_NAME_ATTR_TYPE, 0,
+                const_cast<char*>(szOID_ORGANIZATION_NAME), publisher, ARRAYSIZE(publisher)) &&
+            wcscmp(publisher, L"Microsoft Corporation") == 0;
+    }
+    trust.dwStateAction = WTD_STATEACTION_CLOSE;
+    WinVerifyTrust(static_cast<HWND>(INVALID_HANDLE_VALUE), &action, &trust);
+    return valid;
+}
+
+bool Hash(const void* bytes, DWORD length, char (&hex)[65]) {
+    Byte digest[32];
+    if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, (PUCHAR)bytes,
+                   length, digest, sizeof(digest)) != 0) return false;
+    constexpr char digits[] = "0123456789abcdef";
+    for (size_t i = 0; i < sizeof(digest); ++i) {
+        hex[i * 2] = digits[digest[i] >> 4];
+        hex[i * 2 + 1] = digits[digest[i] & 15];
+    }
+    hex[64] = 0;
+    return true;
+}
+
+enum class Policy { Unsupported, Mismatch, Legacy, Exact, Patch };
+struct Identity {
+    WORD major{}, minor{}, branch{}, patch{}, machine{};
+    DWORD timestamp{}, imageSize{}, fileSize{};
+    char sha256[65]{};
+    bool signedByMicrosoft{};
+
+    Policy classify() const {
+        if (machine != IMAGE_FILE_MACHINE_AMD64 || minor != 0) return Policy::Unsupported;
+        if (!signedByMicrosoft || !sha256[0]) return Policy::Mismatch;
+        for (const auto& b : builds) {
+            if (major != b.major || branch != b.branch) continue;
+            if (patch != b.patch) return Policy::Patch;
+            if (timestamp != b.timestamp || imageSize != b.imageSize ||
+                fileSize != b.fileSize || strcmp(sha256, b.sha256)) return Policy::Mismatch;
+            return major == 158 ? Policy::Legacy : Policy::Exact;
+        }
+        return Policy::Unsupported;
+    }
+};
+
+struct FileView {
+    HANDLE file = INVALID_HANDLE_VALUE;
+    const Byte* bytes = nullptr;
+    ~FileView() {
+        if (bytes) UnmapViewOfFile(bytes);
+        if (file != INVALID_HANDLE_VALUE) CloseHandle(file);
+    }
+    bool open(PCWSTR path, Identity& id) {
+        file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        LARGE_INTEGER size;
+        if (file == INVALID_HANDLE_VALUE || !GetFileSizeEx(file, &size) ||
+            size.QuadPart < 4096 || size.HighPart) return false;
+        id.fileSize = size.LowPart;
+        HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
+        if (!mapping) return false;
+        bytes = static_cast<const Byte*>(MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0));
+        CloseHandle(mapping);
+        if (!bytes || Field<WORD>(bytes, 0) != IMAGE_DOS_SIGNATURE) return false;
+        DWORD pe = Field<DWORD>(bytes, offsetof(IMAGE_DOS_HEADER, e_lfanew));
+        if (pe > id.fileSize - sizeof(IMAGE_NT_HEADERS64)) return false;
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(bytes + pe);
+        if (nt->Signature != IMAGE_NT_SIGNATURE) return false;
+        id.machine = nt->FileHeader.Machine;
+        id.timestamp = nt->FileHeader.TimeDateStamp;
+        id.imageSize = nt->OptionalHeader.SizeOfImage;
+        DWORD length = GetFileVersionInfoSizeW(path, nullptr);
+        std::unique_ptr<Byte[]> version(new (std::nothrow) Byte[length]);
+        VS_FIXEDFILEINFO* fixed = nullptr;
+        UINT count = 0;
+        if (!length || !version || !GetFileVersionInfoW(path, 0, length, version.get()) ||
+            !VerQueryValueW(version.get(), L"\\", reinterpret_cast<void**>(&fixed), &count) ||
+            count < sizeof(*fixed) || fixed->dwSignature != VS_FFI_SIGNATURE) return false;
+        id.major = HIWORD(fixed->dwFileVersionMS);
+        id.minor = LOWORD(fixed->dwFileVersionMS);
+        id.branch = HIWORD(fixed->dwFileVersionLS);
+        id.patch = LOWORD(fixed->dwFileVersionLS);
+        id.signedByMicrosoft = MicrosoftSigned(path, file);
+        return Hash(bytes, id.fileSize, id.sha256);
+    }
+};
+
+// Each '?' skips exactly one rel32 displacement, never a field, slot, constant
+// or opcode. Keep the length and all fixed bytes in the executable comparison.
+struct Pattern {
+    Byte value[128]{}, mask[128]{};
+    DWORD size = 0;
+    consteval Pattern(const char* hex) {
+        auto digit = [](char c) {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            throw "Invalid hex digit";
+        };
+        while (*hex) {
+            if (*hex == '?') {
+                if (size + 4 > sizeof(value)) throw "Pattern too large";
+                size += 4;
+                ++hex;
+            } else {
+                value[size] = digit(hex[0]) * 16 + digit(hex[1]);
+                mask[size++] = 0xff;
+                hex += 2;
+            }
+        }
+    }
+    bool matches(const Byte* code) const {
+        for (DWORD i = 0; i < size; ++i)
+            if ((code[i] & mask[i]) != value[i]) return false;
+        return true;
+    }
+};
+
+struct Image {
+    const Byte* base{};
+    uintptr_t address{};
+    Section code, readOnly, globals;
+    const RUNTIME_FUNCTION* entries{};
+    size_t count{};
+    Policy policy{};
+    Layout layout{};
+
+    bool init(const FileView& file, const Identity& id, const Byte* image, bool live) {
+        policy = id.classify();
+        if (!image || policy == Policy::Mismatch || policy == Policy::Unsupported) return false;
+        DWORD pe = Field<DWORD>(file.bytes, offsetof(IMAGE_DOS_HEADER, e_lfanew));
+        auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(file.bytes + pe);
+        // The loader rewrites ImageBase even in a non-executable SEC_IMAGE view.
+        size_t preferred = pe + offsetof(IMAGE_NT_HEADERS64, OptionalHeader.ImageBase);
+        size_t after = preferred + sizeof(uintptr_t);
+        if (nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_EXCEPTION ||
+            nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64) ||
+            nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+            nt->OptionalHeader.SizeOfHeaders > id.fileSize ||
+            nt->OptionalHeader.SizeOfHeaders > id.imageSize ||
+            nt->OptionalHeader.SizeOfHeaders < pe + sizeof(*nt) +
+                nt->FileHeader.NumberOfSections * sizeof(IMAGE_SECTION_HEADER) ||
+            memcmp(image, file.bytes, preferred) ||
+            memcmp(image + after, file.bytes + after, nt->OptionalHeader.SizeOfHeaders - after)) return false;
+        base = image;
+        address = live ? reinterpret_cast<uintptr_t>(image) : Field<uintptr_t>(image, preferred);
+        layout = id.major == 158 ? layout158 : layout159;
+        auto* sections = IMAGE_FIRST_SECTION(nt);
+        Section all{0, id.imageSize};
+        for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
+            const auto& s = sections[i];
+            Section range{s.VirtualAddress, s.Misc.VirtualSize};
+            if (!all.contains(range.start, range.size)) return false;
+            if (!memcmp(s.Name, ".text\0\0\0", 8) && (s.Characteristics & IMAGE_SCN_MEM_EXECUTE))
+                code = range;
+            if (!memcmp(s.Name, ".rdata\0\0", 8)) readOnly = range;
+            if (!memcmp(s.Name, ".data\0\0\0", 8)) globals = range;
+        }
+        const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
+        if (!code.start || !readOnly.start || !globals.start || !dir.Size ||
+            dir.Size % sizeof(*entries) || !all.contains(dir.VirtualAddress, dir.Size)) return false;
+        entries = reinterpret_cast<const RUNTIME_FUNCTION*>(base + dir.VirtualAddress);
+        count = dir.Size / sizeof(*entries);
+        return true;
+    }
+
+    DWORD relative(DWORD pos) const {
+        if (!code.contains(pos, 4)) return 0;
+        int64_t result = int64_t(pos) + 4 + Field<int32_t>(base, pos);
+        return result > 0 && result <= UINT32_MAX ? static_cast<DWORD>(result) : 0;
+    }
+    DWORD slot(DWORD table, DWORD offset) const {
+        if (!readOnly.contains(table, offset + 8)) return 0;
+        uintptr_t value = Field<uintptr_t>(base, table + offset) - address;
+        return value <= UINT32_MAX && code.contains(value, 1) ? DWORD(value) : 0;
+    }
+    bool match(DWORD pos, const Pattern& pattern) const {
+        return code.contains(pos, pattern.size) && pattern.matches(base + pos);
+    }
+    bool name(DWORD pos, std::string_view text) const {
+        return readOnly.contains(pos, text.size() + 1) &&
+               !memcmp(base + pos, text.data(), text.size() + 1);
+    }
+    DWORD unique(const Pattern& pattern, DWORD length = 0, DWORD offset = 0) const {
+        if (!length) length = pattern.size;
+        if (offset > length || pattern.size > length - offset) return 0;
+        DWORD found = 0;
+        for (size_t n = 0; n < count; ++n) {
+            auto& e = entries[n];
+            if (e.EndAddress - e.BeginAddress != length ||
+                !code.contains(e.BeginAddress, length) || !match(e.BeginAddress + offset, pattern))
+                continue;
+            if (found) return 0;
+            found = e.BeginAddress + offset;
+        }
+        return found;
+    }
+    DWORD tableFor(DWORD function, DWORD offset) const {
+        if (!function) return 0;
+        DWORD found = 0;
+        for (DWORD i = offset; i + 8 <= readOnly.size; i += 8) {
+            if (Field<uintptr_t>(base, readOnly.start + i) != address + function) continue;
+            if (found) return 0;
+            found = readOnly.start + i - offset;
+        }
+        return found;
+    }
+    bool hash(DWORD pos, DWORD length, const char* expected) const {
+        char actual[65];
+        return code.contains(pos, length) && Hash(base + pos, length, actual) &&
+               !strcmp(actual, expected);
+    }
+};
+
+constexpr Pattern kTab158 =
+    "56574883ec284889d64889cf488b8910090000488b01488b4008ff15?84c00f85?e8?84c0740de8?84c0"
+    "0f84?4889f94889f2e8?4889f04883c4285f5ec3";
+constexpr Pattern kTab159 =
+    "56574883ec284889d64889cf488b8908090000488b01488b4008ff15?84c00f85?e8?84c0740de8?84c0"
+    "0f84?4889f94889f24883c4285f5ee9?";
+constexpr Pattern kMetrics158 =
+    "56574883ec284889d64889cf488b8110090000488b48088a9760030000e8?8906488b8710090000"
+    "488b48088a9760030000e8?894604488b8710090000488b4808e8?894608488b8710090000488b4808"
+    "8a9760030000e8?89460c4889f04883c4285f5ec3";
+constexpr Pattern kMetrics159 =
+    "56574883ec284889d64889cf488b8108090000488b48088a9760030000e8?8906488b8708090000"
+    "488b48088a9760030000e8?894604488b8708090000488b4808e8?894608488b8708090000488b4808"
+    "8a9760030000e8?89460c4889f04883c4285f5ec3";
+constexpr Pattern kOwner =
+    "56574883ec284889ce4883c118488d05?66480f6ec0488d05?66480f6ec8660f6cc8f30f7f4e10488d05?"
+    "66480f6ec0488d05?66480f6ec8660f6cc8f30f7f0e";
+constexpr Pattern kData158 =
+    "4889c84883b9500e0000000f85?b9580500004801c8c3";
+constexpr Pattern kData159 =
+    "4889c84883b9380e0000000f85?b9580500004801c8c3";
+constexpr Pattern kFlag =
+    "41574156565755534883ec384489c74889d64889cb488b05?4831e04889442430488b01488b4038ff15?"
+    "80b868010000010f84?488b4424304831e0488b0d?4839c10f85?4883c4385b5d5f5e415e415fc3";
+constexpr Pattern kMode =
+    "4883ec28488b4110488b8850050000488b01488b4038ff15?83c0fe83f8030f92c04883c428c3";
+constexpr Pattern kDrag =
+    "564883ec204889d6b93d000000e8?31c985c00f4ec18906894e044889f04883c4205ec3";
+constexpr Pattern kSpace158 =
+    "565755534883ec384889d64889cf488b05?4831e0488944243048c70200000000e8?80bfb908000001"
+    "0f84?488b4424304831e0488b0d?4839c10f85?4889f04883c4385b5d5f5ec3";
+constexpr Pattern kSpace159 =
+    "565755534883ec384889d64889cf488b05?4831e0488944243048c70200000000e8?80bfb208000001"
+    "0f84?80bfb1080000010f84?488b4424304831e0488b0d?4839c10f85?4889f04883c4385b5d5f5ec3";
+constexpr Pattern kReadLabel158 =
+    "5657534883ec404489c74889d34889ce488b05?4831e04889442438488b8970050000488b01"
+    "488b8098000000b201ff15?488b8e70050000488b01488b80b00000004889da4189f8ff15?"
+    "488b8e68050000488d7c24284889fae8?";
+constexpr Pattern kReadLabel159 =
+    "5657534883ec404489c74889d34889ce488b05?4831e04889442438488b8968050000488b01"
+    "488b8098000000b201ff15?488b8e68050000488b01488b80b00000004889da4189f8ff15?"
+    "488b8e60050000488d7c24284889fae8?";
+constexpr Pattern kGetText =
+    "4889d0488b8990030000480fbe512f4885d2780c4883c11848890848895008c3488b5120488b4918ebee";
+constexpr Pattern kWriteLabel158 =
+    "564883ec404889ce488b05?4831e04889442438488b89680500000f1002488d5424200f2902488b01"
+    "488b80a0030000ff15?";
+constexpr Pattern kWriteLabel159 =
+    "564883ec404889ce488b05?4831e04889442438488b89600500000f1002488d5424200f2902488b01"
+    "488b80a0030000ff15?";
+constexpr Pattern kTouch158 =
+    "488b0d?488b01488b4040ff15?448b842490000000488d0d?488d9424e003000048890a"
+    "48c74208120000004889c1e8?";
+constexpr Pattern kTouch159 =
+    "488b0d?488b01488b4040ff15?448b842490000000488d0d?488d9424d003000048890a"
+    "48c74208120000004889c1e8?";
+constexpr Pattern kObserve =
+    "488b4938488d05?488d54242848890248c7420812000000e8?89c6";
+constexpr Pattern kGetInt =
+    "4883ec38488b05?4831e048894424300f1002488d5424200f2902e8?488b4c24304831e1488b15?4839ca"
+    "0f85?4889c14883c438e9?";
+constexpr Pattern kSetInt =
+    "5657534883ec604889d64889cf488b05?4831e04889442458488d5c24384889d94489c2e8?0f1006"
+    "488d5424200f29024889f94989d8e8?488b4424584831e0488b0d?4839c10f85?4883c4605b5f5ec3";
+
+struct Pins {
+    Target sizes;
+    DWORD ownerTable = 0;
+};
+struct Workspace {
+    Target size;
+    DWORD getText = 0;
+};
+
+Pins ResolvePins(const Image& im) {
+    if (im.policy == Policy::Legacy) {
+        constexpr DWORD fn = 0x1041f00;
+        if (!im.code.contains(fn, 83)) return {};
+        bool found = false;
+        for (size_t i = 0; i < im.count; ++i) {
+            const auto& e = im.entries[i];
+            if (e.EndAddress - e.BeginAddress == 83 && im.code.contains(e.BeginAddress, 83) &&
+                !memcmp(im.base + e.BeginAddress, im.base + fn, 83)) {
+                if (found || e.BeginAddress != fn) return {};
+                found = true;
+            }
+        }
+        if (!found) return {};
+        if (!im.hash(fn, 83, "4d1ff0a0ab3ee52214e9ea89f292deca74ad8677111f7d1b38663fd4f124afa9"))
+            return {};
+        return {{fn, im.tableFor(fn, 0x398)}, 0};
+    }
+    const bool newer = im.layout.major == 159;
+    DWORD fn = im.unique(newer ? kTab159 : kTab158);
+    if (!fn) return {};
+    // The last call (158) or tail jump (159) must compute the four fields
+    // in order and read the same style and split state as the hook.
+    DWORD metrics = im.relative(fn + (newer ? 75 : 69));
+    if (!im.match(metrics, newer ? kMetrics159 : kMetrics158)) return {};
+    DWORD table = im.tableFor(fn, 0x398);
+    DWORD destructor = im.unique(kOwner, 520);
+    if (!table || !destructor || im.relative(destructor + 16) != table) return {};
+    // The owner and its +0x18 tab view are initialized together. Require
+    // the primary data accessor, pinned flag test and style mode query too.
+    DWORD owner = im.relative(destructor + 61);
+    if (!im.match(im.slot(owner, 0x38), newer ? kData159 : kData158) ||
+        !im.unique(kFlag) || !im.unique(kMode)) return {};
+    return {{fn, table}, owner};
+}
+
+Target ResolveDrag(const Image& im) {
+    if (im.policy == Policy::Legacy) {
+        constexpr DWORD fn = 0x3148970, table = 0x125ebfc8;
+        if (im.slot(table, kPreferredSizeSlot) != fn ||
+            !im.hash(fn, 39, "cb7dad68c5ffa2e4eaa12459b8b66bfd0636f96536b658050fdd9c3e9bededef"))
+            return {};
+        return {fn, table};
+    }
+    DWORD fn = im.unique(kDrag);
+    DWORD table = im.tableFor(fn, kPreferredSizeSlot);
+    DWORD destructor = im.slot(table, 0x48);
+    if (!table || !im.match(destructor, "56574883ec2889d74889ce488d05?488901") ||
+        im.relative(destructor + 14) != table ||
+        !im.match(fn + 252, "488d05?488d7c2430") ||
+        !im.name(im.relative(fn + 255), "FrameGrabHandle")) return {};
+    return {fn, table};
+}
+
+Workspace ResolveWorkspace(const Image& im) {
+    if (im.policy == Policy::Legacy) {
+        if (im.slot(0x1258a9e8, kPreferredSizeSlot) != 0x313c520) return {};
+        return {{0x313c520, 0x1258a9e8}, 0xff2f1e};
+    }
+    const bool newer = im.layout.major == 159;
+    DWORD fn = im.unique(newer ? kSpace159 : kSpace158);
+    DWORD table = im.tableFor(fn, kPreferredSizeSlot);
+    DWORD destructor = im.slot(table, 0x48);
+    if (!table || !im.match(destructor, "56574883ec2889d74889cee8?") ||
+        im.relative(destructor + 12) != destructor + 56) return {};
+    DWORD body = destructor + 56;
+    if (!im.match(body, "5657534883ec204889ce488d05?488901") ||
+        im.relative(body + 13) != table || !im.match(body + 78, "488d05?488981d8000000"))
+        return {};
+    DWORD meta = im.slot(im.relative(body + 81), 0x20);
+    if (!meta || !im.match(meta + 181, "488d05?488d542438") ||
+        !im.name(im.relative(meta + 184), "SpaceworkButton")) return {};
+    // Verify both the child read and the native label setter's slot.
+    DWORD reader = im.slot(table, 0xb0);
+    if (!im.match(reader, newer ? kReadLabel159 : kReadLabel158) ||
+        !im.unique(newer ? kWriteLabel159 : kWriteLabel158, 160)) return {};
+    DWORD get = im.relative(reader + 101);
+    if (!im.match(get, kGetText)) return {};
+    return {{fn, table}, get};
+}
+
+TouchApi ResolveTouch(const Image& im) {
+    if (im.policy == Policy::Legacy) {
+        if (!im.hash(0x8256eb6, 62, "3fb756ce74f9fca88be63ace96ee4f5b798b07520377db63943c9a08dfcac483") ||
+            !im.hash(0xfe4dfa, 71, "9eea3973503822941fa59cb1efb69a1dee3d1a91b00f45d6d42dadf84719e70f") ||
+            !im.hash(0x26364ba, 98, "5800c52907d40a8c0d4a9200aa0ee8b7a88d4f5f39f8fd4111a6755cb5d98526"))
+            return {};
+        return {0x15a52f00, 0xfe4dfa, 0x26364ba};
+    }
+    DWORD observer = im.unique(kObserve, 119, 20);
+    if (!observer) return {};
+    DWORD key = im.relative(observer + 7);
+    DWORD get = im.relative(observer + 28);
+    if (!im.name(key, "browser.touch_mode") || !im.match(get, kGetInt)) return {};
+    const auto& pattern = im.layout.major == 159 ? kTouch159 : kTouch158;
+    DWORD handler = 0;
+    for (size_t n = 0; n < im.count; ++n) {
+        auto& e = im.entries[n];
+        DWORD length = e.EndAddress - e.BeginAddress;
+        if (length < 10000 || !im.code.contains(e.BeginAddress, length)) continue;
+        for (DWORD p = e.BeginAddress; p <= e.EndAddress - pattern.size; ++p) {
+            if (im.base[p] != 0x48 || !pattern.matches(im.base + p) ||
+                im.relative(p + 31) != key) continue;
+            if (handler) return {};
+            handler = p;
+        }
+    }
+    if (!handler) return {};
+    DWORD browser = im.relative(handler + 3);
+    DWORD set = im.relative(handler + 58);
+    if (!im.globals.contains(browser, 8) || !im.match(set, kSetInt)) return {};
+    return {browser, get, set};
+}
+
+}  // namespace
+
+#ifndef EDGE_INSPECTOR
+#include <windhawk_api.h>
+#include <shellapi.h>
 #include <windhawk_utils.h>
 
 namespace {
@@ -291,7 +774,6 @@ TouchMode ReadTouchMode() {
     return mode;
 }
 
-using Byte = unsigned char;
 struct TabSizes {
     int pinned, minimumActive, minimumInactive, standard;
 };
@@ -301,7 +783,8 @@ using GetMode = int (*)(const void*);
 GetSizes originalSizes;
 const void* tabVtable;
 constexpr int kMinimumWidth = 32;
-constexpr int kOriginalWidth = 72;
+constexpr int kOriginalWidth = 72;  // The saved default always bypasses this hook.
+constexpr int kNativeTouchPinnedWidth = 78;
 int requestedWidth;
 constexpr int kDefaultDragAreaWidth = 42;
 constexpr int kNativeTouchDragAreaWidth = 44;
@@ -315,56 +798,40 @@ const void* grabHandleVtable;
 HANDLE stopEvent;
 HANDLE setupThread;
 
-// SHA-256 of the whole on-disk image and the complete size getter, respectively.
-// The getter is identified among x64 unwind records, independently of its RVA.
-constexpr Byte imageHash[] = {0x30, 0x44, 0xa7, 0x8c, 0x10, 0x82, 0xa8, 0x48, 0x42, 0xad, 0xc9, 0xce, 0x5e, 0x69, 0x76, 0x65, 0x3b, 0x78, 0xde, 0x79, 0xfe, 0xae, 0x08, 0x29, 0x3c, 0xf9, 0xa2, 0xb8, 0x00, 0xb3, 0x69, 0x34};
-constexpr Byte getterHash[] = {0x4d, 0x1f, 0xf0, 0xa0, 0xab, 0x3e, 0xe5, 0x22, 0x14, 0xe9, 0xea, 0x89, 0xf2, 0x92, 0xde, 0xca, 0x74, 0xad, 0x86, 0x77, 0x11, 0x1f, 0x7d, 0x1b, 0x38, 0x66, 0x3f, 0xd4, 0xf1, 0x24, 0xaf, 0xa9};
+Image edge;
+INIT_ONCE imageOnce = INIT_ONCE_STATIC_INIT;
+const void* pinOwner;
+TouchApi touchApi;
 
-bool MatchesHash(const void* bytes, ULONG length, const Byte (&expected)[32]) {
-    Byte digest[32];
-    return BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0,
-                      (PUCHAR)bytes, length, digest, sizeof(digest)) == 0 &&
-           memcmp(digest, expected, sizeof(digest)) == 0;
-}
-
-bool VerifiedFile(HMODULE module) {
+BOOL CALLBACK InspectOnce(PINIT_ONCE, void* module, void**) {
     wchar_t path[32768];
-    DWORD length = GetModuleFileNameW(module, path, ARRAYSIZE(path));
-    if (!length || length == ARRAYSIZE(path)) return false;
-    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
-                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (file == INVALID_HANDLE_VALUE) return false;
-    LARGE_INTEGER size;
-    bool matches = false;
-    if (GetFileSizeEx(file, &size) && size.QuadPart == 385818440) {
-        HANDLE mapping = CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr);
-        if (mapping) {
-            const void* bytes = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
-            if (bytes) {
-                matches = MatchesHash(bytes, size.LowPart, imageHash);
-                UnmapViewOfFile(bytes);
-            }
-            CloseHandle(mapping);
-        }
+    DWORD length = GetModuleFileNameW(static_cast<HMODULE>(module), path, ARRAYSIZE(path));
+    Identity id;
+    FileView file;
+    if (!length || length >= ARRAYSIZE(path) || !file.open(path, id)) {
+        Wh_Log(L"[Compatibility] Could not inspect msedge.dll.");
+        return TRUE;
     }
-    CloseHandle(file);
-    return matches;
+    Wh_Log(L"[Edge] Version=%u.%u.%u.%u Machine=0x%04x", id.major, id.minor,
+           id.branch, id.patch, id.machine);
+    Image image;
+    if (!image.init(file, id, static_cast<const Byte*>(module), true)) {
+        Wh_Log(L"[Compatibility] Disabled, %s",
+               image.policy == Policy::Unsupported ? L"unsupported family or machine" :
+               !id.signedByMicrosoft ? L"Microsoft signature check failed" :
+               image.policy == Policy::Mismatch ? L"file identity mismatch" : L"invalid PE image");
+        return TRUE;
+    }
+    edge = image;
+    Wh_Log(L"[Compatibility] %s", edge.policy == Policy::Patch ? L"Same-family patch" :
+           L"Exact build");
+    return TRUE;
 }
 
-template<typename T> T Field(const void* object, size_t offset) {
-    T result;
-    memcpy(&result, static_cast<const Byte*>(object) + offset, sizeof(result));
-    return result;
+bool EnsureImage(HMODULE module) {
+    return InitOnceExecuteOnce(&imageOnce, InspectOnce, module, nullptr) &&
+           edge.base == reinterpret_cast<const Byte*>(module);
 }
-
-// This entry point is the verified SpaceworkButton override of the Views size
-// routine. Its base implementation measures the existing child label.
-constexpr size_t kWorkspaceButtonVtable = 0x1258a9e8;
-constexpr size_t kCalculatePreferredSizeSlot = 0x2b0;
-constexpr size_t kWorkspacePreferredSize = 0x313c520;
-constexpr size_t kWorkspaceChildLabel = 0x568;
-constexpr size_t kLabelTextGetter = 0xff2f1e;
-constexpr size_t kLabelSetTextSlot = 0x3a0;
 
 struct WorkspaceLabelText {
     const char16_t* data;
@@ -389,9 +856,10 @@ int ReadWorkspaceNameLimit() {
 
 void ApplyWorkspaceNameLimit(const void* button) {
     if (Field<const Byte*>(button, 0) != workspaceButtonVtable) return;
-    void* label = Field<void*>(button, kWorkspaceChildLabel);
+    void* label = Field<void*>(button, edge.layout.label);
     if (!label) return;
     const auto* vtable = Field<const Byte*>(label, 0);
+    if (!vtable) return;
     const auto setter = Field<uintptr_t>(vtable, kLabelSetTextSlot);
     if (setter < workspaceCodeStart || setter >= workspaceCodeEnd) return;
 
@@ -429,28 +897,7 @@ HandleSize* ReadWorkspacePreferredSize(const void* button, HandleSize* size,
     return originalWorkspacePreferredSize(button, size, available);
 }
 
-bool InstallWorkspaceHook(const Byte* base, const IMAGE_NT_HEADERS64* nt) {
-    const auto* sections = IMAGE_FIRST_SECTION(nt);
-    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i) {
-        if (memcmp(sections[i].Name, ".text\0\0\0", 8) != 0) continue;
-        workspaceCodeStart = reinterpret_cast<uintptr_t>(base) + sections[i].VirtualAddress;
-        workspaceCodeEnd = workspaceCodeStart + sections[i].Misc.VirtualSize;
-        break;
-    }
-    if (!workspaceCodeStart) return false;
-
-    workspaceButtonVtable = base + kWorkspaceButtonVtable;
-    const auto* preferredSize = base + kWorkspacePreferredSize;
-    if (Field<const Byte*>(workspaceButtonVtable, kCalculatePreferredSizeSlot) != preferredSize)
-        return false;
-
-    getWorkspaceLabelText = reinterpret_cast<GetLabelText>(const_cast<Byte*>(base) + kLabelTextGetter);
-    return Wh_SetFunctionHook(const_cast<Byte*>(preferredSize),
-                              reinterpret_cast<void*>(ReadWorkspacePreferredSize),
-                              reinterpret_cast<void**>(&originalWorkspacePreferredSize));
-}
-
-// Edge 158's own Touch mode settings handler obtains the browser's Local State
+// Edge's own Touch mode settings handler obtains the browser's Local State
 // PrefService and calls SetInteger with a two-word string_view. The preference
 // observer uses GetInteger on the same key and relays the change to the layout.
 struct PreferenceName {
@@ -471,10 +918,13 @@ LRESULT CALLBACK SetTouchPreference(HWND window, UINT message, WPARAM wParam,
     if (message != request->message || wParam != refData)
         return DefSubclassProc(window, message, wParam, lParam);
 
-    const void* browser = Field<const void*>(request->image, 0x15a52f00);
+    const void* browser = Field<const void*>(request->image, touchApi.browser);
     if (!browser) return FALSE;
     using GetLocalState = void* (*)(const void*);
-    auto localState = Field<GetLocalState>(Field<const void*>(browser, 0), 0x40);
+    const void* table = Field<const void*>(browser, 0);
+    if (!table) return FALSE;
+    auto localState = Field<GetLocalState>(table, 0x40);
+    if (!localState) return FALSE;
     void* prefs = localState(browser);
     if (!prefs) return FALSE;
 
@@ -482,8 +932,8 @@ LRESULT CALLBACK SetTouchPreference(HWND window, UINT message, WPARAM wParam,
     const PreferenceName name{key, sizeof(key) - 1};
     using GetInteger = int (*)(const void*, const PreferenceName*);
     using SetInteger = void (*)(void*, const PreferenceName*, int);
-    auto get = reinterpret_cast<GetInteger>(request->image + 0xfe4dfa);
-    auto set = reinterpret_cast<SetInteger>(request->image + 0x26364ba);
+    auto get = reinterpret_cast<GetInteger>(request->image + touchApi.get);
+    auto set = reinterpret_cast<SetInteger>(request->image + touchApi.set);
     const int desired = static_cast<int>(request->mode);
     if (get(prefs, &name) != desired) set(prefs, &name, desired);
     return get(prefs, &name) == desired;
@@ -506,34 +956,37 @@ DWORD WINAPI ApplyTouchModeThread(void*) {
         EnumWindows(FindBrowserWindow, reinterpret_cast<LPARAM>(&window));
     if (!window) return 0;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
-    if (!module || !VerifiedFile(module)) return 0;
-    auto* image = reinterpret_cast<Byte*>(module);
-    // Hash the settings handler's Local State lookup, key construction and
-    // SetInteger call, plus the complete GetInteger and SetInteger functions.
-    constexpr Byte callHash[] = {0x3f, 0xb7, 0x56, 0xce, 0x74, 0xf9, 0xfc, 0xa8, 0x8b, 0xe6, 0x3a, 0xce, 0x96, 0xee, 0x4f, 0x5b, 0x79, 0x8b, 0x07, 0x52, 0x03, 0x77, 0xdb, 0x63, 0x94, 0x3c, 0x9a, 0x08, 0xdf, 0xca, 0xc4, 0x83};
-    constexpr Byte getHash[] = {0x9e, 0xea, 0x39, 0x73, 0x50, 0x38, 0x22, 0x94, 0x1f, 0xa5, 0x9c, 0xb1, 0xef, 0xb6, 0x9a, 0x1d, 0xee, 0x3d, 0x1a, 0x91, 0xb0, 0x0f, 0x45, 0xd6, 0xd4, 0x2d, 0xad, 0xf8, 0x47, 0x19, 0xe7, 0x0f};
-    constexpr Byte setHash[] = {0x58, 0x00, 0xc5, 0x29, 0x07, 0xd4, 0x0a, 0x8c, 0x0d, 0x4a, 0x92, 0x00, 0xaa, 0x0e, 0xe8, 0xb7, 0xa8, 0x8d, 0x4f, 0x5f, 0x39, 0xf8, 0xfd, 0x41, 0x11, 0xa6, 0x75, 0x5c, 0xb5, 0xd9, 0x85, 0x26};
-    if (!MatchesHash(image + 0x8256eb6, 62, callHash) ||
-        !MatchesHash(image + 0xfe4dfa, 71, getHash) ||
-        !MatchesHash(image + 0x26364ba, 98, setHash)) {
-        Wh_Log(L"Native Edge Touch mode preference unavailable.");
+    if (!module) {
+        Wh_Log(L"[TouchMode] msedge.dll unavailable.");
         return 0;
     }
-
+    if (!EnsureImage(module)) return 0;
+    touchApi = ResolveTouch(edge);
+    if (!touchApi) {
+        Wh_Log(L"[TouchMode] Disabled, preference validation failed.");
+        return 0;
+    }
+    auto* image = reinterpret_cast<Byte*>(module);
     // PrefService runs on the browser UI thread. The private message dispatches
     // the setter there without navigating a tab or interacting with controls.
     TouchRequest request{image, touchMode, RegisterWindowMessageW(L"EdgeTopFrameCustomizer.TouchMode")};
-    if (!request.message || WaitForSingleObject(touchStop, 0) != WAIT_TIMEOUT) return 0;
-    if (!WindhawkUtils::SetWindowSubclassFromAnyThread(window, SetTouchPreference,
-                                                      reinterpret_cast<DWORD_PTR>(&request))) return 0;
+    if (WaitForSingleObject(touchStop, 0) != WAIT_TIMEOUT) return 0;
+    if (!request.message || !WindhawkUtils::SetWindowSubclassFromAnyThread(
+            window, SetTouchPreference, reinterpret_cast<DWORD_PTR>(&request))) {
+        Wh_Log(L"[TouchMode] Could not dispatch to the browser UI thread.");
+        return 0;
+    }
     const LRESULT applied = SendMessageW(window, request.message, reinterpret_cast<WPARAM>(&request), 0);
     WindhawkUtils::RemoveWindowSubclassFromAnyThread(window, SetTouchPreference);
-    if (!applied) Wh_Log(L"Edge Touch mode preference could not be confirmed.");
+    Wh_Log(L"[TouchMode] %s", applied ? L"Applied" : L"Preference could not be confirmed");
     return 0;
 }
 
 void StartTouchWorker() {
-    if (touchMode == TouchMode::Follow) return;
+    if (touchMode == TouchMode::Follow) {
+        Wh_Log(L"[TouchMode] Native setting.");
+        return;
+    }
     touchStop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (touchStop) touchThread = CreateThread(nullptr, 0, ApplyTouchModeThread, nullptr, 0, nullptr);
     if (!touchThread) Wh_Log(L"Edge Touch mode worker could not start.");
@@ -555,23 +1008,27 @@ void StopTouchWorker() {
 TabSizes* ReadTabSizes(const Byte* tab, TabSizes* buffer) {
     TabSizes* sizes = originalSizes(tab, buffer);
     if (sizes != buffer || Field<const void*>(tab, 0) != tabVtable ||
-        sizes->pinned != kOriginalWidth || tab[0x360] != 0) return sizes;
+        tab[0x360] != 0 || (sizes->pinned != kOriginalWidth &&
+        (edge.policy == Policy::Legacy || sizes->pinned != kNativeTouchPinnedWidth))) return sizes;
 
     // The native tab data accessor selects alternate storage in some states.
     // Only the observed primary representation is supported.
     const Byte* owner = tab - 0x18;
-    if (Field<const void*>(owner, 0xe50) || owner[0x558 + 0x168] != 1)
+    if ((pinOwner && Field<const void*>(owner, 0) != pinOwner) ||
+        Field<const void*>(owner, edge.layout.alternateData) || owner[0x558 + 0x168] != 1)
         return sizes;
 
-    const auto* style = Field<const Byte*>(tab, 0x910);
+    const auto* style = Field<const Byte*>(tab, edge.layout.style);
     const auto* styleOwner = style ? Field<const Byte*>(style, 0x10) : nullptr;
     const auto* controller = styleOwner ? Field<const Byte*>(styleOwner, 0x550) : nullptr;
     if (!controller) return sizes;
     // Call the same native mode query used by this tab's style. Only its
     // observed horizontal value is eligible. The native getter already uses
     // this chain while producing the original metrics for the validated class.
-    auto mode = Field<GetMode>(Field<const void*>(controller, 0), 0x38);
-    if (mode(controller) != 1) return sizes;
+    const void* table = Field<const void*>(controller, 0);
+    if (!table) return sizes;
+    auto mode = Field<GetMode>(table, 0x38);
+    if (!mode || mode(controller) != 1) return sizes;
     sizes->pinned = requestedWidth;
     return sizes;
 }
@@ -586,69 +1043,56 @@ HandleSize* ReadHandleSize(const void* handle, HandleSize* buffer, const void* a
     return size;
 }
 
-bool Install(HMODULE module) {
-    const auto* base = reinterpret_cast<const Byte*>(module);
-    auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return false;
-    auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE ||
-        nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
-        nt->FileHeader.TimeDateStamp != 0x6b06b3a2 ||
-        nt->OptionalHeader.SizeOfImage != 0x17160000 || !VerifiedFile(module))
+template<class Function>
+bool RegisterTarget(PCWSTR feature, Target target, Function hook, Function& original, int setting) {
+    if (!target) {
+        Wh_Log(L"[%s] Disabled, layout validation failed.", feature);
         return false;
-
-    if (workspaceNameCharacters != kNativeWorkspaceName && !InstallWorkspaceHook(base, nt))
+    }
+    if (!Wh_SetFunctionHook(const_cast<Byte*>(edge.base + target.function),
+                            reinterpret_cast<void*>(hook), reinterpret_cast<void**>(&original))) {
+        Wh_Log(L"[%s] Disabled, registration failed.", feature);
         return false;
-
-    if (minimumDragAreaWidth != kDefaultDragAreaWidth) {
-        // The verified image's FrameGrabHandle table has a dedicated preferred-size
-        // method. Check the live table entry and complete method before installing.
-        constexpr Byte handleSizeHash[] = {
-            0xcb, 0x7d, 0xad, 0x68, 0xc5, 0xff, 0xa2, 0xe4, 0xea, 0xa1, 0x24, 0x59, 0xb8, 0xb6, 0x6b, 0xfd,
-            0x06, 0x36, 0xf9, 0x65, 0x36, 0xb6, 0x58, 0x05, 0x0f, 0xdd, 0x9c, 0x3e, 0x9b, 0xed, 0xed, 0xef
-        };
-        grabHandleVtable = base + 0x125ebfc8;
-        const Byte* getter = Field<const Byte*>(grabHandleVtable, 0x2b0);
-        if (getter != base + 0x3148970 || !MatchesHash(getter, 39, handleSizeHash) ||
-            !Wh_SetFunctionHook(const_cast<Byte*>(getter), reinterpret_cast<void*>(ReadHandleSize),
-                                reinterpret_cast<void**>(&originalHandleSize))) {
-            return false;
-        }
     }
-    if (requestedWidth == kOriginalWidth) return true;
+    Wh_Log(L"[%s] Registered, setting=%d", feature, setting);
+    return true;
+}
 
-    const auto dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
-    const auto* entries = reinterpret_cast<const RUNTIME_FUNCTION*>(base + dir.VirtualAddress);
-    const Byte* getter = nullptr;
-    for (size_t n = 0; n < dir.Size / sizeof(*entries); ++n) {
-        const auto& entry = entries[n];
-        if (entry.EndAddress - entry.BeginAddress != 83) continue;
-        const Byte* code = base + entry.BeginAddress;
-        if (MatchesHash(code, 83, getterHash)) {
-            if (getter) return false;
-            getter = code;
-        }
+void RegisterLayoutHooks(bool deferred) {
+    const bool pins = requestedWidth != kOriginalWidth;
+    const bool drag = minimumDragAreaWidth != kDefaultDragAreaWidth;
+    const bool workspace = workspaceNameCharacters != kNativeWorkspaceName;
+    // Resolve every requested target before any prologue can be hooked.
+    const Pins p = pins ? ResolvePins(edge) : Pins{};
+    const Target d = drag ? ResolveDrag(edge) : Target{};
+    const Workspace w = workspace ? ResolveWorkspace(edge) : Workspace{};
+    bool queued = false;
+    if (pins) {
+        tabVtable = edge.base + p.sizes.table;
+        pinOwner = p.ownerTable ? edge.base + p.ownerTable : nullptr;
+        queued |= RegisterTarget(L"PinnedTabs", p.sizes, ReadTabSizes, originalSizes, requestedWidth);
     }
-    if (!getter) return false;
+    if (drag) {
+        grabHandleVtable = edge.base + d.table;
+        queued |= RegisterTarget(L"DragArea", d, ReadHandleSize, originalHandleSize, minimumDragAreaWidth);
+    }
+    if (workspace) {
+        workspaceButtonVtable = edge.base + w.size.table;
+        workspaceCodeStart = reinterpret_cast<uintptr_t>(edge.base + edge.code.start);
+        workspaceCodeEnd = workspaceCodeStart + edge.code.size;
+        getWorkspaceLabelText = reinterpret_cast<GetLabelText>(const_cast<Byte*>(edge.base) + w.getText);
+        queued |= RegisterTarget(L"Workspaces", w.size, ReadWorkspacePreferredSize,
+                                 originalWorkspacePreferredSize, workspaceNameCharacters);
+    }
+    // Windhawk applies registrations made during Wh_ModInit automatically.
+    if (deferred && queued) {
+        if (Wh_ApplyHookOperations()) Wh_Log(L"[Compatibility] Deferred hooks applied.");
+        else Wh_Log(L"[Compatibility] Deferred hook application failed.");
+    }
+}
 
-    // Its only aligned pointer in .rdata is the tab view's size-method slot.
-    const auto* sections = IMAGE_FIRST_SECTION(nt);
-    for (unsigned n = 0; n < nt->FileHeader.NumberOfSections; ++n) {
-        const auto& section = sections[n];
-        if (memcmp(section.Name, ".rdata\0\0", 8) != 0) continue;
-        const Byte* data = base + section.VirtualAddress;
-        for (size_t i = 0x398; i + sizeof(void*) <= section.Misc.VirtualSize;
-             i += sizeof(void*)) {
-            if (Field<const Byte*>(data, i) == getter) {
-                if (tabVtable) return false;
-                tabVtable = data + i - 0x398;
-            }
-        }
-    }
-    if (!tabVtable) return false;
-    return Wh_SetFunctionHook(const_cast<Byte*>(getter),
-                              reinterpret_cast<void*>(ReadTabSizes),
-                              reinterpret_cast<void**>(&originalSizes));
+void Install(HMODULE module, bool deferred) {
+    if (EnsureImage(module)) RegisterLayoutHooks(deferred);
 }
 
 int ReadWidth(PCWSTR setting, int minimum, int maximum, int fallback) {
@@ -673,13 +1117,12 @@ int ReadWidth(PCWSTR setting, int minimum, int maximum, int fallback) {
 DWORD WINAPI WaitForEdge(void*) {
     for (int i = 0; i < 600; ++i) {
         if (WaitForSingleObject(stopEvent, 50) != WAIT_TIMEOUT) return 0;
-        HMODULE module = GetModuleHandleW(L"msedge.dll");
-        if (module) {
-            if (!Install(module) || !Wh_ApplyHookOperations())
-                Wh_Log(L"Deferred size hook unavailable.");
+        if (HMODULE module = GetModuleHandleW(L"msedge.dll")) {
+            Install(module, true);
             return 0;
         }
     }
+    Wh_Log(L"[Compatibility] Timed out waiting for msedge.dll.");
     return 0;
 }
 }  // namespace
@@ -699,10 +1142,16 @@ BOOL Wh_ModInit() {
     requestedWidth = ReadWidth(L"pinnedTabWidth", kMinimumWidth, kOriginalWidth, kOriginalWidth);
     minimumDragAreaWidth = ReadWidth(L"minimumDragAreaWidth", 10, 100, kDefaultDragAreaWidth);
     workspaceNameCharacters = ReadWorkspaceNameLimit();
+    if (requestedWidth == kOriginalWidth) Wh_Log(L"[PinnedTabs] Native setting.");
+    if (minimumDragAreaWidth == kDefaultDragAreaWidth) Wh_Log(L"[DragArea] Native setting.");
+    if (workspaceNameCharacters == kNativeWorkspaceName) Wh_Log(L"[Workspaces] Native setting.");
     if (requestedWidth == kOriginalWidth && minimumDragAreaWidth == kDefaultDragAreaWidth &&
         workspaceNameCharacters == kNativeWorkspaceName) return TRUE;
     HMODULE module = GetModuleHandleW(L"msedge.dll");
-    if (module) return Install(module);
+    if (module) {
+        Install(module, false);
+        return TRUE;
+    }
     stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     return stopEvent != nullptr;
 }
@@ -738,5 +1187,6 @@ void Wh_ModUninit() {
     if (setupThread) CloseHandle(setupThread);
     if (stopEvent) CloseHandle(stopEvent);
 }
+#endif  // EDGE_INSPECTOR
 #endif  // WORKSPACE_LABEL_FORMATTER_TEST
 

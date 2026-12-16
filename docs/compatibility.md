@@ -1,6 +1,62 @@
 ﻿# Compatibility
 
-Versions 0.2.3 through 0.2.6 were tested on **Windows 11 x64 with Microsoft Edge 158.0.4370.45 and Windhawk 1.7.3**. The mod checks the full SHA-256 of the Edge DLL. The width hooks also verify the PE identifiers and their respective size functions and virtual method tables. Touch mode verifies the settings handler's Local State lookup and both integer preference accessors before calling them. A different binary, even with the same version number, falls outside the supported build. [Build identification and ABI checks (Korean)](symbol-investigation.md#실제-후크의-abi와-적용-조건)
+## 0.3.0 compatibility checks
+
+The mod runs in the x64 Edge browser process. It checks the file attached to the loaded module once and shares the result between layout hooks and Touch mode. A full version match requires the recorded file size, PE timestamp, image size and SHA-256. Every build must pass the local Windows signature check with the Microsoft Corporation publisher and Microsoft Code Signing PCA 2024 issuer. A signing-chain change requires review. No symbol or pattern download is needed.
+
+| Edge x64 | Policy | Evidence |
+| --- | --- | --- |
+| `158.0.4370.45` | Legacy exact build | Original [0.2.x measurements](test-results.md) and [Workspace tests](workspaces-windhawk.md). The original DLL was unavailable for the 0.3.0 rerun. |
+| `158.0.4370.61` | Same-family patch | All four static checks passed. |
+| `159.0.4402.55` | Exact build | All four static checks passed. |
+| Other `158.0.4370.x` or `159.0.4402.x` | Same-family patch | Each requested feature needs a unique structural match. No other patch was tested. |
+| Other version families | Unsupported | Leave the browser at its native settings. |
+
+The scanner uses x64 unwind records, class metadata and virtual method tables. In a pattern, `?` spans one four-byte relative displacement. The tab check follows the metrics calculation, verifies the owner and data accessor, and checks the split, pin and mode layouts. The drag check requires the dedicated `FrameGrabHandle` size method. The Workspace check follows the `SpaceworkButton` metadata and child text access. Touch mode requires the read and write paths for the same `browser.touch_mode` key. Pattern checks reduce the risk of calling a changed interface but cannot prove behavior on a new patch.
+
+A disabled feature keeps its saved setting. A missing or ambiguous layout blocks only that feature. Windhawk logs distinguish the shared identity check, individual registration results and deferred application. A registered hook still needs a UI check. Selecting the native Touch mode option leaves the existing Edge preference in place.
+
+### Inspect a local installation
+
+Run in 64-bit PowerShell from the repository root with the Windhawk compiler installed.
+
+```powershell
+.\tools\Test-EdgeCompatibility.ps1
+.\tools\Test-EdgeCompatibility.ps1 -Json
+.\tools\Test-EdgeCompatibility.ps1 -Path 'D:\fixtures\msedge.dll'
+```
+
+The script builds a temporary helper and maps each DLL without executing it. `Loaded` means that a running Edge process reported the file path. The report describes the file on disk. `matched` means that the static checks passed, `recheck` identifies a feature requiring investigation, and `blocked` indicates a shared validation failure. The script does not change Edge, Windhawk settings or browser profiles.
+
+### Validation on Windows 11 with Windhawk 1.7.3
+
+The offline tests ran the distribution resolver on both installed DLLs. Removing each of four candidate records from a private copy of the unwind table blocked exactly that feature in all eight cases. Synthetic hook tests covered horizontal pinned tabs, regular, vertical and split exclusions, alternate storage, drag widths and Korean Workspace labels. The standalone formatter tests cover Unicode graphemes.
+
+```powershell
+$clang = "$env:ProgramFiles\Windhawk\Compiler\bin\clang++.exe"
+$test = Join-Path $env:TEMP 'edge-compatibility-test.exe'
+& $clang -target x86_64-w64-mingw32 -std=c++23 -O2 -static -municode -DUNICODE -D_UNICODE `
+    -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000008 -D_WIN32_IE=0x0A00 `
+    tests/compatibility.cpp -lversion -lwintrust -lcrypt32 -lbcrypt -licu -lcomctl32 -lshell32 -o $test
+if ($LASTEXITCODE) { throw 'Build failed' }
+# Supply one or both locally available test binaries. Omit paths for synthetic tests only.
+& $test "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\159.0.4402.55\msedge.dll"
+```
+
+Separate Edge profiles used local fixture pages and the native preference values 2 (Off) and 1 (On). UI Automation measured these **unmodified** layouts on 158.0.4370.61 and 159.0.4402.55 at 100% scaling. The grip was measured separately with 28 tabs.
+
+| Touch mode | Pinned tab | Regular tab | Minimum grip | Tab row | Toolbar |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off | 72 DIP | 256 DIP | 42 DIP | 41 DIP | 40 DIP |
+| On | 78 DIP | 256 DIP | 44 DIP | 47 DIP | 52 DIP |
+
+On 159, pinning a tab through its context menu also produced 108/117 px at 150% and 144/156 px at 200% (Off/On). The saved default of 72 leaves both layouts native.
+
+The session could not create an isolated Windhawk registration. The 0.3.0 hooks were not exercised in a live browser. Before release, verify 60 DIP pins and a 15 DIP grip with a real drag, emoji-only display with full tooltip and accessible name, changes to Touch mode and persistence after restart. Repeat the default and boundary settings, combinations, resizing, vertical and split exclusions, delayed loading and restoration after disabling the mod in a disposable profile.
+
+## Historical Edge 158 scope
+
+Versions 0.2.3 through 0.2.7 were tested on **Windows 11 x64 with Microsoft Edge 158.0.4370.45 and Windhawk 1.7.3**. Those versions check the full SHA-256 of the Edge DLL. The width hooks also verify the PE identifiers and their respective size functions and virtual method tables. Touch mode verifies the settings handler's Local State lookup and both integer preference accessors before calling them. A different binary, even with the same version number, falls outside the supported build. [Build identification and ABI checks (Korean)](symbol-investigation.md#실제-후크의-abi와-적용-조건)
 
 ## Supported part of the Edge window
 
@@ -23,7 +79,7 @@ In the slot-based layout, `CalculateIdealBounds()` collects each slot's state an
 | Regular and split tabs | Regular tabs can move when pinned tabs shrink. The mod leaves their own width constraints to Edge. The upstream test covers pinned split tabs, but the Edge mod explicitly excludes split views. Earlier Edge tests compared non-split pins and ordinary split views. They did not construct a pinned split pair. [Upstream split test](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/tabs/tab_strip_layout_unittest.cc#186) · [Edge acceptance tests (Korean)](test-results.md#021-명세-인수-시험) |
 | Tab strip height and overall width | Version 0.2.6 uses Edge Touch mode for the two native heights. It updates the native browser preference on Edge's UI thread. The setting applies independently of Edge's display language. Overall width is supplied by the parent layout. [Windhawk settings and measurements](tab-strip-height.md) · [Height and padding](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/layout_constants.cc#112) · [Available width](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/tabs/tab_strip_layout.h#52) |
 | New-tab button and window drag space | The new-tab button keeps its native width. Version 0.2.5 offers 10–100 DIP for the horizontal grab handle, with a default of 42 DIP. All three tested widths (10, 42 and 100 DIP) allowed the window to move at both 825 and 690 DIP. [Edge measurements](test-results.md#025-drag-width-and-restore) · [New-tab button](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#744) · [Drag hit testing](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.cc#784) |
-| Workspaces and vertical-tab switch buttons | Outside current support. Microsoft documents access to Workspaces through the top-left menu and a named button in a workspace window. Its visible position does not establish an Edge sizing function or show that the two controls share one. [Microsoft Edge Workspaces](https://support.microsoft.com/en-us/edge/getting-started-with-microsoft-edge-workspaces) |
+| Workspaces and vertical-tab switch buttons | Version 0.2.7 added [Workspace label shortening](workspaces-windhawk.md). The vertical-tab switch button keeps its native size. Microsoft documents access to Workspaces through the top-left menu and a named button in a workspace window. Its visible position does not establish an Edge sizing function or show that the two controls share one. [Microsoft Edge Workspaces](https://support.microsoft.com/en-us/edge/getting-started-with-microsoft-edge-workspaces) |
 | Collapsed vertical pane width and tab row height | Outside current support. Chromium has separate sizing for the collapsed pane and for pinned and regular rows. The Edge mod requires horizontal mode. [Pane width](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc#434) · [Vertical row height](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/tabs/common/tab_view_vertical_layout.cc#48) |
 | Minimize, maximize/restore and close buttons | Outside current support. Upstream Windows caption buttons have their own preferred size and hit testing. The maximize hit target also participates in Windows 11 Snap Layouts. [Button size](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/windows_caption_button.cc#55) · [Caption hit testing](https://chromium.googlesource.com/chromium/src/+/0cefb18236a23db1ebb6b2bc040fbbaf8cbe759e/chrome/browser/ui/views/frame/browser_caption_button_container_win.cc#93) |
 
@@ -50,4 +106,4 @@ An export-only result with zero matching symbols leaves the function identity un
 3. Record the native layout at 72 DIP, then verify that a narrower width affects only horizontal, non-split pinned tabs. Confirm the DIP units, browser-process scope and module availability during startup.
 4. In the same profile, compare the native layout, 40 DIP, 32 DIP and the layout after disabling the mod and restarting. Record the acceptance tests before adding the build to the supported set. [Acceptance results (Korean)](test-results.md#021-명세-인수-시험)
 
-The investigation records the verified binary identifiers and symbol search results used for the current build. [Investigation notes (Korean)](symbol-investigation.md)
+The investigation records the verified binary identifiers and symbol search results for 158.0.4370.45. [Investigation notes (Korean)](symbol-investigation.md)
